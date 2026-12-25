@@ -6,11 +6,13 @@ on:
     paths:
       - 'bin/**'
       - 'install.sh'
+      - 'install.d/**'
       - '.github/workflows/shellcheck.yml'
   pull_request:
     paths:
       - 'bin/**'
       - 'install.sh'
+      - 'install.d/**'
       - '.github/workflows/shellcheck.yml'
 
 jobs:

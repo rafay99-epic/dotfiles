@@ -17,32 +17,30 @@
 #   print_module_list              — for --help and error messages
 
 # ── Catalog ──────────────────────────────────────────────────────────────────
-# Order here = display order in the menu = run order in the orchestrator.
+# Order here = display order in the menu. install.sh sets the run order.
 MODULES_AVAILABLE_NAMES=(
   symlinks
   homebrew
-  wm
   apps
+  secrets
   macos
   launchd
   shells
-  sketchybar
 )
 
 MODULES_AVAILABLE_DESC=(
   "Dotfile symlinks (~/.zshrc, ~/.config/*, ~/.local/bin/*)"
-  "Homebrew + Brewfile + Node (LTS via nvm) + Bun"
-  "Window manager — OmniWM / AeroSpace / none"
-  "Optional GUI apps (Ghostty, Cursor, Claude, Spotify, …)"
-  "macOS preferences (Dock, Finder, screenshots, telemetry, …)"
+  "Homebrew + Brewfile (all packages and apps) + Node + Bun"
+  "Apps and CLIs Homebrew does not carry (Umbra, Edits, FacePilot, …)"
+  "Keys and logins from EnvPilot (SSH, AI proxy, signing)"
+  "macOS preferences (Dock, Finder, screenshots, …)"
   "LaunchAgents — Time Machine + NAS auto-mount"
   "Shell plugins (fzf-tab)"
-  "SketchyBar restart (auto-skips when WM is none)"
 )
 
 # Default selection: only symlinks is pre-checked.
 # (We re-initialize this in interactive_module_menu so successive runs are clean.)
-MODULES_SELECTED=(1 0 0 0 0 0 0 0)
+MODULES_SELECTED=(1 0 0 0 0 0 0)
 
 # ── Internal helpers ─────────────────────────────────────────────────────────
 _module_count() {

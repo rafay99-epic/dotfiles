@@ -10,7 +10,7 @@
 #    ./install.sh --dry-run               — preview everything, no changes
 #    ./install.sh --yes                   — run ALL modules, auto-Y every prompt
 #    ./install.sh --only=symlinks,macos   — run only these modules
-#    ./install.sh --skip=wm,homebrew      — run everything EXCEPT these
+#    ./install.sh --skip=apps,homebrew    — run everything EXCEPT these
 #    ./install.sh --reconfigure           — re-run the config wizard (re-asks
 #                                           every question, overwrites
 #                                           ~/.config/dotfiles/local.env)
@@ -32,13 +32,12 @@
 #                                ~/.config/dotfiles/local.env)
 #    install.d/10-prereqs.sh — macOS check, Xcode CLT, banner
 #    install.d/20-homebrew.sh — Homebrew + Brewfile + Node + Bun
-#    install.d/30-wm.sh      — Window manager choice (omniwm/aerospace/none)
 #    install.d/40-shells.sh  — fzf-tab and other shell plugins
-#    install.d/50-apps.sh    — Optional GUI apps (Ghostty, Cursor, …)
+#    install.d/50-apps.sh    — Apps and CLIs that Homebrew doesn't carry
+#    install.d/55-secrets.sh — Keys and logins from EnvPilot
 #    install.d/60-symlinks.sh — All dotfile symlinks
 #    install.d/70-launchd.sh — Time Machine + NAS auto-mount LaunchAgents
 #    install.d/80-macos.sh   — defaults write tweaks
-#    install.d/90-sketchybar.sh — Restart SketchyBar (if applicable)
 #
 #  Each install.d/<NN-name>.sh defines a single function `module_<name>()`
 #  that does the work. This orchestrator sources them in order and calls
@@ -57,8 +56,6 @@ YES_ALL=false
 # (SC2034: RECONFIGURE *is* read — by install.d/05-configure.sh, which is
 # sourced dynamically below. The static checker can't see across that boundary.)
 RECONFIGURE=false         # --reconfigure → re-prompt wizard, overwrite local.env
-INSTALL_APPS=false
-WM_CHOICE="none"          # none | omniwm | aerospace
 ERRORS=()
 SKIPPED=()
 LINKED=()
@@ -157,25 +154,11 @@ case "$SELECTION_MODE" in
     ;;
 esac
 
-# INSTALL_APPS is derived from whether the homebrew module was picked.
-# 50-apps and 90-sketchybar both read it.
-if should_run homebrew; then
-  INSTALL_APPS=true
-fi
-
 # =============================================================================
-# Run modules in display order — each gated on should_run
+# Run modules in order — each gated on should_run
 # =============================================================================
-# Module order is the same as the catalog in 01-menu.sh, EXCEPT for two
-# real-world dependencies that pin a different ordering:
-#   - wm runs before homebrew (so WM_CHOICE is set when Brewfile.<wm> needs it)
-#   - sketchybar runs last (needs both packages and symlinks in place)
-
-if should_run wm; then
-  # shellcheck source=install.d/30-wm.sh
-  source "$DOTFILES/install.d/30-wm.sh"
-  module_wm
-fi
+# Differs from the catalog order in 01-menu.sh: packages come first, because
+# apps needs jq, gh and npm, and secrets needs envpilot.
 
 if should_run homebrew; then
   # shellcheck source=install.d/20-homebrew.sh
@@ -187,6 +170,12 @@ if should_run apps; then
   # shellcheck source=install.d/50-apps.sh
   source "$DOTFILES/install.d/50-apps.sh"
   module_apps
+fi
+
+if should_run secrets; then
+  # shellcheck source=install.d/55-secrets.sh
+  source "$DOTFILES/install.d/55-secrets.sh"
+  module_secrets
 fi
 
 if should_run macos; then
@@ -211,12 +200,6 @@ if should_run shells; then
   # shellcheck source=install.d/40-shells.sh
   source "$DOTFILES/install.d/40-shells.sh"
   module_shells
-fi
-
-if should_run sketchybar; then
-  # shellcheck source=install.d/90-sketchybar.sh
-  source "$DOTFILES/install.d/90-sketchybar.sh"
-  module_sketchybar
 fi
 
 # =============================================================================

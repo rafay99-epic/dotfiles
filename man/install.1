@@ -120,29 +120,27 @@ the menu order. Modules can be combined freely.
 .B symlinks
 Dotfile symlinks
 .RB ( ~/.zshrc ", " ~/.zprofile ", " ~/.config/* ", " ~/.local/bin/* ,
-fish functions, AeroSpace config when applicable). Pre-checked in the
+fish functions, Spaceman config). Pre-checked in the
 picker by default \(em this is the core of dotfiles management.
 .TP
 .B homebrew
-Homebrew install + Brewfile bundle (core CLI tools, fonts), Node.js LTS
-via nvm, Bun via its own installer, WM-specific Brewfile when a WM is
-chosen, SketchyBar app font.
-.TP
-.B wm
-Window manager picker \(em OmniWM, AeroSpace, or none. Sets
-.B WM_CHOICE
-which gates downstream WM-specific behavior in the other modules.
+Homebrew install + Brewfile bundle (every package, app and font), Node.js
+LTS via nvm, Bun via its own installer.
 .TP
 .B apps
-Optional GUI apps (per-app Y/N prompts): Ghostty terminal, Cursor editor,
-Claude Code CLI, Claude Desktop, OpenAI Codex CLI, Spotify, plus a
-Starship statusline configurer for Claude Code.
+Apps and CLIs that Homebrew doesn't carry: Umbra, Edits, ArtCraft Launcher,
+EasyCLIProxyAPI, Command Code, FacePilot, Claude Code, Maestro and OpenCode.
+Each app is installed only if its Apple developer signature matches.
+.TP
+.B secrets
+Restores SSH keys, signing keys and AI proxy logins from an EnvPilot project.
+Opens a browser to sign in. Existing files are backed up, not overwritten.
 .TP
 .B macos
 macOS preferences via
 .BR defaults (1):
 Dock auto-hide delay, Finder tweaks, tap-to-click, screenshot location,
-Mission Control space order, Microsoft Office telemetry off, battery
+Mission Control space order, battery
 percentage, and other quality-of-life adjustments.
 .TP
 .B launchd
@@ -159,10 +157,6 @@ Shell plugins that don't ship via Homebrew \(em currently
 .B fzf-tab
 (git-cloned to
 .IR ~/.local/share/zsh/ ).
-.TP
-.B sketchybar
-Restart the SketchyBar service to pick up new config. Auto-skips when
-no WM is selected.
 
 .SH INTERACTIVE PICKER
 When no selection flag is given, the script opens a numbered picker:
@@ -171,12 +165,11 @@ When no selection flag is given, the script opens a numbered picker:
 .EX
 [x] symlinks    \- Dotfile symlinks
 [ ] homebrew    \- Homebrew + Brewfile + Node + Bun
-[ ] wm          \- Window manager (OmniWM / AeroSpace / none)
-[ ] apps        \- Optional GUI apps
+[ ] apps        \- Apps and CLIs Homebrew does not carry
+[ ] secrets     \- Keys and logins from EnvPilot
 [ ] macos       \- macOS preferences
 [ ] launchd     \- LaunchAgents
 [ ] shells      \- Shell plugins (fzf-tab)
-[ ] sketchybar  \- SketchyBar restart
 .EE
 .RE
 .PP
@@ -221,11 +214,11 @@ Run only the symlink and macOS modules:
 .EE
 .RE
 .PP
-Run everything except the window manager and Homebrew install:
+Run everything except the app downloads and Homebrew install:
 .PP
 .RS 4
 .EX
-\fB./install.sh \-\-skip=wm,homebrew\fR
+\fB./install.sh \-\-skip=apps,homebrew\fR
 .EE
 .RE
 .PP
@@ -284,26 +277,14 @@ Shared helpers: colors, logging,
 .B install.d/01-menu.sh
 Module catalog, selection state, interactive picker, flag parsing.
 .TP
-.BR install.d/10-prereqs.sh "  through  " install.d/90-sketchybar.sh
+.BR install.d/10-prereqs.sh "  through  " install.d/80-macos.sh
 The actual module implementations. Each defines exactly one function:
 .BR module_<name>() .
 .TP
 .B Brewfile
-Core Homebrew formula list. Always applied when the
+Every Homebrew package, app and font. Applied when the
 .B homebrew
 module runs.
-.TP
-.B Brewfile.omniwm
-Additional formulae for OmniWM (only applied when WM = omniwm).
-.TP
-.B Brewfile.aerospace
-Additional formulae for AeroSpace (only applied when WM = aerospace).
-.TP
-.B install.sh.backup
-A frozen pre-modularization copy of
-.BR install.sh ,
-kept temporarily as a safety net. Delete once the modular installer
-has been validated.
 
 .SH EXIT STATUS
 .TP

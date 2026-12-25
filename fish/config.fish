@@ -86,11 +86,6 @@ if command -q fzf
   --color=marker:#2CF9ED,spinner:#2CF9ED,header:#2CF9ED"
 end
 
-# ── thefuck (command correction) ──────────────────────────────────────────────
-if command -q thefuck
-    thefuck --alias | source
-end
-
 # ── Atuin (shell history) ─────────────────────────────────────────────────────
 # Config: ~/.config/atuin/config.toml (symlinked from dotfiles/atuin/config.toml)
 # Ctrl+R → atuin TUI search. Up-arrow is left to default fish history.
@@ -266,10 +261,6 @@ alias ld="eza $EZA_BASE --long --header --only-dirs"                            
 alias cc="claude --dangerously-skip-permissions"
 alias scrcpy120="scrcpy --video-codec=h265 --max-size=1920 --max-fps"
 
-# AeroSpace profile sync
-alias dock="aerospace-sync"
-alias undock="aerospace-sync"
-
 # `dev` is defined as a function in fish/functions/dev.fish (takes optional subpath args).
 # `gm` is defined as a function in fish/functions/gm.fish (git commit -m + push).
 
@@ -299,11 +290,8 @@ if command -q zoxide
     zoxide init fish --cmd cd | source
 end
 
-# Added by git-ai installer on Sat Jun 27 12:41:15 PKT 2026
-fish_add_path -g "/Users/prometheus/.git-ai/bin"
-
 # Added by LM Studio CLI (lms)
-set -gx PATH $PATH /Users/prometheus/.lmstudio/bin
+set -gx PATH $PATH $HOME/.lmstudio/bin
 # End of LM Studio CLI section
 
 # --- fvx ---

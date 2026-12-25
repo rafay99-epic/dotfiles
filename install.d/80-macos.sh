@@ -2,60 +2,14 @@
 # =============================================================================
 # install.d/80-macos.sh — macOS Preferences via `defaults write`
 # =============================================================================
-# Two layers:
-#   1. Required tweaks — applied unconditionally (menu bar auto-hide for WMs,
-#      login items for the chosen WM)
-#   2. Optional tweaks — Y/N prompts for Dock, Finder, Trackpad, Screenshots,
-#      Mission Control, Menu Bar Clock, Office telemetry, Battery percentage
+# Y/N prompts for Dock, Finder, Trackpad, Screenshots, Mission Control, Menu Bar
+# Clock and Battery percentage.
 #
 # Process restarts (Dock, Finder, SystemUIServer) happen at the end based on
 # which tweaks actually changed.
 
 module_macos() {
   heading "macOS Preferences"
-
-  # ── Required tweaks (always applied) ──────────────────────────────────────
-  info "Applying required macOS preferences..."
-
-  # Auto-hide the menu bar (needed for SketchyBar — only when a WM is active)
-  if [[ "$WM_CHOICE" != "none" ]]; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write NSGlobalDomain _HIHideMenuBar -bool true
-      success "Menu bar auto-hide enabled"
-    else
-      dry "defaults write NSGlobalDomain _HIHideMenuBar -bool true"
-    fi
-  fi
-
-  # Launch tiling WM at login — only for the chosen WM
-  if [[ "$WM_CHOICE" == "omniwm" && -d "/Applications/OmniWM.app" ]]; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # Remove AeroSpace from login items if present
-      osascript -e 'tell application "System Events" to delete every login item whose name is "AeroSpace"' 2>/dev/null || true
-      osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Applications/OmniWM.app", hidden:true}' 2>/dev/null || true
-      success "OmniWM added to login items (AeroSpace removed)"
-    else
-      dry "Add OmniWM.app to login items, remove AeroSpace"
-    fi
-  elif [[ "$WM_CHOICE" == "aerospace" && -d "/Applications/AeroSpace.app" ]]; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # Remove OmniWM from login items if present
-      osascript -e 'tell application "System Events" to delete every login item whose name is "OmniWM"' 2>/dev/null || true
-      osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Applications/AeroSpace.app", hidden:true}' 2>/dev/null || true
-      success "AeroSpace added to login items (OmniWM removed)"
-    else
-      dry "Add AeroSpace.app to login items, remove OmniWM"
-    fi
-  elif [[ "$WM_CHOICE" == "none" ]]; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # Remove both WMs from login items
-      osascript -e 'tell application "System Events" to delete every login item whose name is "AeroSpace"' 2>/dev/null || true
-      osascript -e 'tell application "System Events" to delete every login item whose name is "OmniWM"' 2>/dev/null || true
-      info "Removed WMs from login items (no WM selected)"
-    else
-      dry "Remove AeroSpace and OmniWM from login items"
-    fi
-  fi
 
   # ── Optional tweaks (user picks) ──────────────────────────────────────────
   echo ""
@@ -151,23 +105,6 @@ module_macos() {
       dry "defaults write com.apple.menuextra.clock ShowSeconds -bool true"
     fi
     NEEDS_SYSTEMUI_RESTART=true
-  fi
-
-  # ── Microsoft Office telemetry ──────────────────────────────────────────
-  if prompt "Disable Microsoft Office telemetry (Word, Excel, PowerPoint, Outlook, OneNote, AutoUpdate, Office365 Service)?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.microsoft.Word              SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.Excel             SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.Powerpoint        SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.Outlook           SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.onenote.mac       SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.autoupdate2       SendAllTelemetryEnabled -bool FALSE
-      defaults write com.microsoft.Office365ServiceV2 SendAllTelemetryEnabled -bool FALSE
-      success "Microsoft Office telemetry disabled (7 bundles)"
-      INSTALLED+=("macos: office telemetry off")
-    else
-      dry "defaults write com.microsoft.{Word,Excel,Powerpoint,Outlook,onenote.mac,autoupdate2,Office365ServiceV2} SendAllTelemetryEnabled -bool FALSE"
-    fi
   fi
 
   # ── Battery ─────────────────────────────────────────────────────────────

@@ -71,9 +71,8 @@ module_prereqs() {
   echo -e "${BOLD}╰────────────────────────────────────────────╯${RESET}"
   echo ""
   echo -e "  ${GREEN}✓${RESET}  Dotfile symlinks       ${CYAN}(always)${RESET}"
-  echo -e "  ${YELLOW}?${RESET}  Window manager         ${CYAN}(optional — OmniWM, AeroSpace, or none)${RESET}"
-  echo -e "  ${YELLOW}?${RESET}  Core packages & fonts  ${CYAN}(optional — one prompt)${RESET}"
-  echo -e "  ${YELLOW}?${RESET}  Apps                   ${CYAN}(optional — pick individually)${RESET}"
+  echo -e "  ${YELLOW}?${RESET}  Packages, apps, fonts  ${CYAN}(optional — Brewfile)${RESET}"
+  echo -e "  ${YELLOW}?${RESET}  Keys and logins        ${CYAN}(optional — EnvPilot)${RESET}"
   echo ""
   [[ "$DRY_RUN" == true ]] && warn "DRY RUN — no changes will be made\n"
 }
