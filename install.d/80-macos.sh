@@ -247,7 +247,8 @@ module_macos() {
       # Despite its name, this key lists the categories that are turned off.
       defaults write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
       defaults write com.apple.Spotlight PasteboardHistoryEnabled -bool false
-      killall Spotlight 2>/dev/null || true
+      # On macOS 27 the search window belongs to "Siri AI". macOS reopens it.
+      killall "Siri AI" Spotlight 2>/dev/null || true
       success "Spotlight: apps only"
       INSTALLED+=("macos: spotlight apps only")
     else
