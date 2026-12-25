@@ -19,5 +19,5 @@ Expect a reply within 7 days. Fixes for confirmed issues are usually pushed with
 ## Out of scope
 
 - Anything that requires already having a shell on the user's machine (the threat model here doesn't include local attackers — this is dotfiles, not server software).
-- Findings against third-party tools installed via `Brewfile` (`brew`, `aerospace`, `ghostty`, etc.) — report those upstream.
+- Findings against third-party tools installed via `Brewfile` (`brew`, `ghostty`, etc.) — report those upstream.
 - Reports based on running the install script as `root` (it's not designed to and shouldn't be).

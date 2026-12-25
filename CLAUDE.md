@@ -28,14 +28,9 @@ Dotfiles for a 14" MacBook with two external 1080p monitors (27" + 24").
 
 ```
 dotfiles/
-├── aerospace/
-│   ├── aerospace.toml          # active config (symlinked to ~/.config/aerospace/aerospace.toml)
-│   ├── laptop.toml             # profile: outer.top=8, no monitor assignments
-│   └── docked.toml             # profile: outer.top=35, workspaces 1-5→main, 6-9→secondary
 ├── atuin/
 │   └── config.toml             # shell history, local-only, Ctrl+R bound, up-arrow untouched
 ├── bin/
-│   ├── aerospace-sync          # auto-detects monitors, copies right profile, reloads
 │   ├── killport                # kill whatever's on a TCP port
 │   ├── update                  # one-command updater (git pull + brew + bun + npm)
 │   ├── tm-status               # Time Machine status with progress bar (--watch / --json)
@@ -48,7 +43,7 @@ dotfiles/
 ├── fish/
 │   ├── config.fish
 │   ├── completions/
-│   └── functions/              # aerospace-sync · killport · dev · etc.
+│   └── functions/              # killport · dev · etc.
 ├── ghostty/                    # GPU terminal config
 ├── git/.gitconfig              # delta diffs · sensible defaults · aliases
 ├── launchd/
@@ -59,30 +54,27 @@ dotfiles/
 ├── lsd/                        # better-ls config
 ├── nas/
 │   └── truenas-media.inetloc   # login-item that auto-mounts the TrueNAS share
-├── omniwm/                     # alternative tiling WM (dwindle/BSP, GUI config)
-├── sketchybar/                 # whole dir symlinked to ~/.config/sketchybar
+├── spaceman/config.toml        # tiling WM rules (symlinked to ~/Library/Application Support/Spaceman/)
 ├── starship/                   # prompt config
 ├── zsh/
 │   ├── .zshrc                  # interactive shell config
-│   └── .zprofile               # login shell — brew shellenv
-├── Brewfile                    # core packages (always installed)
-├── Brewfile.aerospace          # WM-specific (when WM=AeroSpace)
-├── Brewfile.omniwm             # WM-specific (when WM=OmniWM)
+│   ├── .zprofile               # login shell — brew shellenv
+│   └── .zshenv                 # every shell — PATH, EnvPilot MCP key from the Keychain
+├── Brewfile                    # every package and app Homebrew carries
 ├── install.sh                  # orchestrator — parses flags, picks modules, runs them in order
 ├── install.d/                  # installer modules — each defines module_<name>()
 │   ├── 00-lib.sh               # shared helpers: colors, logging, link, brew_*, npm_install
 │   ├── 01-menu.sh              # module catalog + arrow-key picker + flag parsing
 │   ├── 05-configure.sh         # first-run + --reconfigure wizard; writes ~/.config/dotfiles/local.env
 │   ├── 10-prereqs.sh           # always-on: macOS check, Xcode CLT, banner
-│   ├── 20-homebrew.sh          # Homebrew + Brewfile + Node (nvm) + Bun + WM Brewfile
-│   ├── 30-wm.sh                # Window manager picker (OmniWM/AeroSpace/none)
-│   ├── 40-shells.sh            # fzf-tab and other shell plugins
-│   ├── 50-apps.sh              # Optional GUI apps (Ghostty, Cursor, Claude, …)
+│   ├── 20-homebrew.sh          # Homebrew + Brewfile + Node (nvm) + Bun
+│   ├── 40-shells.sh            # fzf-tab, NvChad
+│   ├── 50-apps.sh              # Apps and CLIs Homebrew doesn't carry (signature-checked downloads)
+│   ├── 55-secrets.sh           # Restores keys and logins from EnvPilot
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
+│   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   ├── 70-launchd.sh           # Time Machine + NAS auto-mount LaunchAgents
-│   ├── 80-macos.sh             # defaults write tweaks (Dock, Finder, …)
-│   └── 90-sketchybar.sh        # SketchyBar restart/stop
-├── install.sh.backup           # frozen pre-modularization copy — delete once validated
+│   └── 80-macos.sh             # defaults write tweaks (Dock, Finder, …)
 ├── man/
 │   ├── install.1               # real groff man page with framed ASCII logo (--man flag)
 │   └── archive-project.1       # man page for archive-project — same framed-logo style
@@ -105,25 +97,18 @@ Every value that's specific to a single user or machine — NAS IP and username,
 - **Git identity**: the wizard writes `~/.gitconfig.local` from `GIT_USER_NAME`/`GIT_USER_EMAIL`. The committed `git/.gitconfig` has an `[include]` block that picks it up — so no personal name/email is in the repo.
 - **Shell aliases**: per-project shortcuts (`alias lumo=…`, etc.) live in `~/.config/dotfiles/aliases.local.{sh,fish}` — sourced by `zsh/.zshrc` and `fish/config.fish` if present. The committed shellrcs never reference user-specific projects.
 
-### AeroSpace Dual-Config
-AeroSpace has no per-monitor gap support. Two profiles solve this:
-- `laptop.toml`: `outer.top = 8` (notch — macOS handles the offset)
-- `docked.toml`: `outer.top = 40` (external monitors — clears SketchyBar at y=46)
+### One Brewfile, no per-app prompts
+- `Brewfile` lists every package and app. To add or drop one, edit that file. There are no Y/N prompts for apps.
+- Third-party taps need `trusted: true`, or Homebrew refuses to load them on a fresh machine.
+- The tiling WM is `anomalyco/tap/spaceman`. Plain `spaceman` is an unrelated app.
+- Databases are installed but never started at login. Use `brew services run <name>`.
+- Apps Homebrew doesn't carry go in `install.d/50-apps.sh` with their Apple team ID. A download with a different signature is not installed.
 
-`aerospace-sync` resolves the symlink target with `readlink` before writing so the symlink is never broken.
-
-### Profile Switching
-- Terminal: `dock` or `undock` (both auto-detect, same script)
-- AeroSpace keybinding: `Alt+D` (uses `$HOME/.local/bin/aerospace-sync` — `exec-and-forget` runs commands through `/bin/bash -c`, so env vars expand even though it doesn't source your interactive `.zshrc`)
-- Script location: `~/.local/bin/aerospace-sync` → symlink to `dotfiles/bin/aerospace-sync`
-
-### SketchyBar
-- Height: 36, margin: 10, y_offset: 0 → bar bottom at y=46
-- `outer.top` on external monitors must be ≥ 46 to avoid overlap
-
-### Tiling Layout
-- `Alt+T`: horizontal tiles only (side-by-side). Vertical removed.
-- `Alt+F`: toggle float/tile
+### Secrets restore
+- `install.d/55-secrets.sh` downloads an EnvPilot project to `~/.local/share/dotfiles/vault` and copies each file to its home (`vault_dest` holds the mapping).
+- It fetches files one at a time because `envpilot files pull` returns a server error on a large project.
+- It also merges the saved MCP servers into `~/.claude.json` and runs `claude mcp login` for the ones that use a browser login.
+- The project is picked in EnvPilot's prompt. Don't write its name in this repo: the repo is public.
 
 ### Atuin (shell history)
 - Configured in `atuin/config.toml`, symlinked by `install.sh` to `~/.config/atuin/config.toml`.
@@ -204,8 +189,7 @@ For screenshots, still configure your capture tool to save directly to
 ### Cross-machine portability — no hardcoded usernames
 - **Rule:** no config file in this repo may contain `/Users/<username>/` or any other absolute path that bakes in the author's environment. Use `$HOME` / `~` / `fish_add_path $HOME/...` instead.
 - **Why:** the repo is cloned across multiple Macs with different usernames. A hardcoded `/Users/prometheus/...` PATH entry silently resolves to nothing on a fresh machine — the failure is invisible (the binary just isn't on `$PATH`) and painful to track down.
-- **Coverage:** the rule applies to `zsh/.zshrc`, `fish/config.fish`, `aerospace/*.toml`, and any other file that gets symlinked or read at runtime. Plist `Label` strings (`com.prometheus.*`) are a personal namespace, not paths — they stay.
-- **AeroSpace TOMLs:** `exec-and-forget` runs commands through `/bin/bash -c`, so `$HOME` expands correctly inside the value string. No `sed`-templating needed for these (unlike launchd plists, which use the `__HOME__` placeholder + install-time substitution).
+- **Coverage:** the rule applies to `zsh/.zshrc`, `fish/config.fish`, and any other file that gets symlinked or read at runtime. Plist `Label` strings (`com.prometheus.*`) are a personal namespace, not paths — they stay.
 - **`install.sh`:** uses `$HOME` and `$DOTFILES` throughout. Never assumes the repo lives at `~/dotfiles` — it resolves its own path via `${BASH_SOURCE[0]}`.
 - **NAS values: same rule, different mechanism.** `NAS_HOST`, `NAS_USER`, `NAS_SHARE_*`, `GIT_USER_*` were previously hardcoded in committed files. They now live ONLY in `~/.config/dotfiles/local.env` (per-machine, gitignored). `nas/truenas-media.inetloc.template` uses `__NAS_USER__` / `__NAS_HOST__` / `__NAS_SHARE_MEDIA__` placeholders, rendered by `install.d/60-symlinks.sh` at install time. The docs repo (`~/Code/prometheus-docs/src/content/docs/configuration/{backup,nas}.mdx`) uses `<USER>` / `<NAS-IP>` text placeholders so the public site never quotes a real address.
 - **Maintainer metadata (`.github/SECURITY.md`, `.github/CODE_OF_CONDUCT.md`)** still references the repo owner's contact email. That's intentional — these are GitHub "report-an-issue" files and DO need a real contact. Forks should edit them to point at the fork's maintainer.
@@ -223,9 +207,9 @@ Any new or modified shell script, plist, or Brewfile must pass these checks **be
   for f in launchd/*.plist nas/*.inetloc; do plutil -lint "$f"; done
   ```
   Every file must print `OK`. `__HOME__` placeholders are fine — `plutil` only validates XML structure.
-- **Brewfiles** (`Brewfile`, `Brewfile.aerospace`, `Brewfile.omniwm`):
+- **Brewfile**:
   ```bash
-  for bf in Brewfile Brewfile.aerospace Brewfile.omniwm; do brew bundle check --file="$bf" --verbose; done
+  brew bundle check --file=Brewfile --verbose
   ```
   Catches renamed/removed formulae before someone re-runs `install.sh` on a fresh machine and discovers it the hard way.
 - **From this point onward** — any script Claude writes for this repo must meet the bar above. Run the relevant check locally and confirm it passes before reporting the task done. Don't silence findings with `# shellcheck disable` to make CI green; either fix the code or justify the disable in the same line's comment.
@@ -241,7 +225,7 @@ Static HTML + Tailwind CDN + ~700 lines of vanilla JS in `script.js`. **No React
 ./install.sh --dry-run                # preview every action, no changes
 ./install.sh --yes                    # run all modules, auto-Y every prompt
 ./install.sh --only=symlinks,macos    # run only these modules (skip picker)
-./install.sh --skip=wm,homebrew       # run everything EXCEPT these
+./install.sh --skip=apps,homebrew     # run everything EXCEPT these
 ./install.sh --modules                # print available module list
 ./install.sh --man                    # open the man page
 ./install.sh --help
@@ -261,7 +245,6 @@ Symlinks all dotfiles. Optionally installs Homebrew + all packages. Idempotent �
 - **Flicker-free redraw**: the entire frame is built as one bash string and emitted in a single `printf` call. Each line ends with `\033[K` (clear-to-end-of-line) so leftover characters from the previous frame are wiped without a screen-clear flash. The color variables in `00-lib.sh` use ANSI-C quoting (`$'\e[...m'`) so both `echo -e` and `printf '%s'` render correctly.
 - **bash 3.2 compatible** — uses parallel indexed arrays instead of `declare -A`, so the picker works on macOS's stock `/bin/bash` on a fresh machine before Homebrew has installed anything else.
 - **`prereqs` is not in the picker** — it's the macOS / Xcode CLT / banner step that has to run before anything else can.
-- `INSTALL_APPS` is **derived** from whether the `homebrew` module is in the selected set; it's not a separate top-level prompt anymore.
 - New modules: drop `install.d/NN-name.sh` defining `module_name()`, append `name|<description>` to the catalog in `01-menu.sh`, and add a `should_run name && source … && module_name` block in `install.sh`. Three edits, one new file.
 
 ### Man page

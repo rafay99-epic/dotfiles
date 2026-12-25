@@ -131,5 +131,10 @@
 # ── Local override (untracked, optional) ─────────────────────────────────────
 # Put machine-specific settings in ~/.gitconfig.local — e.g. work email,
 # signing key, alternate user identity. Missing file is silently skipped.
+# GitHub sign-in comes from `gh auth login`.
+[credential "https://github.com"]
+    helper =
+    helper = !/opt/homebrew/bin/gh auth git-credential
+
 [include]
     path = ~/.gitconfig.local

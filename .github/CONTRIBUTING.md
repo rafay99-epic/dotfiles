@@ -5,7 +5,7 @@ Thanks for your interest. These dotfiles are primarily a personal setup, but if 
 ## Before you start
 
 1. **Open an issue first** for anything non-trivial. A 5-line description saves both of us from a rejected PR.
-2. **Read `CLAUDE.md`** in the repo root. It documents the design decisions (AeroSpace dual-config, portability rules, script quality standards) and saves you re-deriving them.
+2. **Read `CLAUDE.md`** in the repo root. It documents the design decisions (one Brewfile, portability rules, script quality standards) and saves you re-deriving them.
 3. **Read the relevant docs page** at [dotfiles.rafay99.com](https://dotfiles.rafay99.com) — most behaviour is explained there in more detail than the commit history.
 
 ## The bar for changes
@@ -19,10 +19,8 @@ shellcheck -x -S style install.sh bin/*
 # Plists — every file must print OK
 for f in launchd/*.plist nas/*.inetloc; do plutil -lint "$f"; done
 
-# Brewfiles — entries must resolve via Homebrew
-for bf in Brewfile Brewfile.aerospace Brewfile.omniwm; do
-  brew bundle check --file="$bf" --verbose
-done
+# Brewfile — entries must resolve via Homebrew
+brew bundle check --file=Brewfile --verbose
 ```
 
 CI runs the same three commands. A red check is a release blocker.

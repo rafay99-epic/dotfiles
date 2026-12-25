@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# =============================================================================
+# install.d/55-secrets.sh — Restore keys and logins from EnvPilot
+# =============================================================================
+# 1. Signs in to EnvPilot and downloads every file in one project to $VAULT_DIR.
+# 2. Copies files with a known home (SSH keys, AI proxy and agent configs) into
+#    place. The rest, such as Android keystores, stay in $VAULT_DIR.
+# 3. Adds the saved MCP servers to Claude Code and signs in to the ones that
+#    use a browser login.
+#
+# The project is picked in EnvPilot's own prompt on first run, so its name is
+# not stored in this public repo.
+
+VAULT_DIR="${VAULT_DIR:-$HOME/.local/share/dotfiles/vault}"
+
+# vault_dest <vault path> → where the file belongs; fails if it has no fixed home
+vault_dest() {
+  case "$1" in
+    ssh/*/*)                             return 1 ;;
+    ssh/*)                               echo "$HOME/.ssh/${1#ssh/}" ;;
+    apple/*)                             echo "$HOME/Documents/Keys/${1#apple/}" ;;
+    android/*/gradle.properties)         echo "$HOME/.gradle/gradle.properties" ;;
+    agents/claude/settings.json)         echo "$HOME/.claude/settings.json" ;;
+    agents/codex/config.toml)            echo "$HOME/.codex/config.toml" ;;
+    agents/t3/settings.json)             echo "$HOME/.t3/userdata/settings.json" ;;
+    shell/*)                             echo "$HOME/.config/dotfiles/${1#shell/}" ;;
+    ai-proxy/cliproxyapi/*)              echo "$(brew --prefix)/etc/${1##*/}" ;;
+    ai-proxy/cli-proxy-api/codex-refresh/*)
+      echo "$HOME/.cli-proxy-api/.codex-refresh/${1#ai-proxy/cli-proxy-api/codex-refresh/}" ;;
+    ai-proxy/cli-proxy-api/*)            echo "$HOME/.cli-proxy-api/${1#ai-proxy/cli-proxy-api/}" ;;
+    ai-proxy/cliproxy-hub/*)             echo "${CODE_DIR:-$HOME/Code}/cliproxy-hub/${1##*/}" ;;
+    ai-proxy/commandcode/*)              echo "$HOME/.commandcode/${1#ai-proxy/commandcode/}" ;;
+    ai-proxy/opencode/config/*)          echo "$HOME/.config/opencode/${1#ai-proxy/opencode/config/}" ;;
+    ai-proxy/opencode/share/*)           echo "$HOME/.local/share/opencode/${1##*/}" ;;
+    *)                                   return 1 ;;
+  esac
+}
+
+# Prints the path of every file in the linked EnvPilot project.
+vault_paths() {
+  (cd "$VAULT_DIR" && envpilot files list -e development </dev/null 2>/dev/null) |
+    awk '/ 0[46]00 / { print $1 }'
+}
+
+# Fetches files one at a time: `envpilot files pull` fails on a large project.
+vault_download() {
+  local paths path try failed=0
+  paths="$(vault_paths)"
+  if [[ -z "$paths" ]]; then
+    # Forget the link, so the next run asks for the project again.
+    rm -f "$VAULT_DIR/.envpilot"
+    error "That EnvPilot project has no files in development"
+    ERRORS+=("secrets: wrong project? Re-run ./install.sh --only=secrets to pick again")
+    return 1
+  fi
+
+  info "Downloading $(wc -l <<<"$paths" | tr -d ' ') files (about two minutes)..."
+  while IFS= read -r path; do
+    for try in 1 2 3; do
+      # --force so a re-run picks up newer versions.
+      (cd "$VAULT_DIR" && envpilot files get "$path" -e development --force) </dev/null &>/dev/null && break
+      if ((try == 3)); then
+        error "Could not download $path"
+        failed=$((failed + 1))
+      fi
+      sleep "$((try * 2))"
+    done
+  done <<<"$paths"
+
+  if ((failed > 0)); then
+    ERRORS+=("secrets: $failed files did not download — re-run ./install.sh --only=secrets")
+  fi
+}
+
+# Copies downloaded files into place. Asks before replacing a different file,
+# because a login on this Mac can be newer than the saved copy.
+vault_place() {
+  local src rel dst placed=0
+  while IFS= read -r src; do
+    rel="${src#"$VAULT_DIR"/}"
+    dst="$(vault_dest "$rel")" || continue
+    cmp -s "$src" "$dst" && continue
+    if [[ -e "$dst" ]]; then
+      prompt "Replace ${dst/#$HOME/~} with the saved copy? (a backup is kept)" || continue
+      mv "$dst" "$dst.bak.$(date +%Y%m%d_%H%M%S)"
+    fi
+    mkdir -p "$(dirname "$dst")"
+    cp "$src" "$dst"
+    if [[ "$(head -c 2 "$src")" == '#!' ]]; then chmod 700 "$dst"; else chmod 600 "$dst"; fi
+    placed=$((placed + 1))
+  done < <(find "$VAULT_DIR" -type f -not -name .envpilot -not -path "$VAULT_DIR/.gitignore")
+
+  [[ -d "$HOME/.ssh" ]] && chmod 700 "$HOME/.ssh"
+  [[ -d "$HOME/.cli-proxy-api" ]] && chmod 700 "$HOME/.cli-proxy-api"
+  success "Placed $placed files"
+  INSTALLED+=("secrets ($placed files)")
+}
+
+# Adds the saved MCP servers to Claude Code. Servers already set up are kept.
+restore_mcp_servers() {
+  local saved="$VAULT_DIR/agents/claude/mcp-servers.json" cfg="$HOME/.claude.json" tmp
+  [[ -f "$saved" ]] || return 0
+  [[ -s "$cfg" ]] || (umask 077 && echo '{}' >"$cfg")
+  tmp="$(mktemp)"
+  if jq --slurpfile saved "$saved" '.mcpServers = $saved[0] + (.mcpServers // {})' "$cfg" >"$tmp" && [[ -s "$tmp" ]]; then
+    mv "$tmp" "$cfg"
+    success "MCP servers: $(jq -r 'keys | join(", ")' "$saved")"
+  else
+    rm -f "$tmp"
+    error "Could not add MCP servers to $cfg"
+    ERRORS+=("MCP servers not restored")
+  fi
+}
+
+# Saved MCP servers that sign in through the browser: remote, with no token header.
+mcp_login_names() {
+  jq -r 'to_entries[] | select(.value.url and ((.value.headers // {}) == {})) | .key' \
+    "$VAULT_DIR/agents/claude/mcp-servers.json" 2>/dev/null
+}
+
+sign_in_mcp_servers() {
+  local names name
+  names="$(mcp_login_names)"
+
+  if ! has_tty; then
+    warn "MCP servers still need sign-in: re-run ./install.sh --only=secrets in a terminal"
+    return 0
+  fi
+
+  if [[ -n "$names" ]] && command -v claude &>/dev/null &&
+    prompt "Sign in to these MCP servers now: ${names//$'\n'/, }?"; then
+    for name in $names; do
+      claude mcp login "$name" </dev/tty || warn "$name: not signed in. Later: claude mcp login $name"
+    done
+  fi
+
+  # OpenCode reads its EnvPilot key from the Keychain (see zsh/.zshenv).
+  if ! security find-generic-password -s envpilot-mcp-api-key -a "$USER" &>/dev/null &&
+    prompt "Add an EnvPilot API key for OpenCode? (create one in the EnvPilot dashboard first)"; then
+    # A bare -w makes `security` ask for the key, so it never shows up in `ps`.
+    security add-generic-password -s envpilot-mcp-api-key -a "$USER" -w </dev/tty ||
+      warn "EnvPilot API key not saved"
+  fi
+}
+
+module_secrets() {
+  heading "Keys and logins (EnvPilot)"
+
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "envpilot login, download the project to $VAULT_DIR, copy files into place"
+    return 0
+  fi
+  if ! command -v envpilot &>/dev/null; then
+    error "envpilot not found. Run the homebrew module first."
+    ERRORS+=("secrets: envpilot missing")
+    return 0
+  fi
+
+  if ! envpilot whoami &>/dev/null; then
+    envpilot login || {
+      ERRORS+=("secrets: EnvPilot login failed")
+      return 0
+    }
+  fi
+
+  (umask 077 && mkdir -p "$VAULT_DIR")
+  chmod 700 "$VAULT_DIR"
+  if [[ ! -f "$VAULT_DIR/.envpilot" ]]; then
+    info "Pick the project that holds your keys, with environment: development"
+    (cd "$VAULT_DIR" && envpilot init </dev/tty) || {
+      ERRORS+=("secrets: no EnvPilot project linked")
+      return 0
+    }
+  fi
+
+  vault_download || return 0
+  vault_place
+  restore_mcp_servers
+
+  # cliproxy-hub reads its keys from .env; they are stored as variables.
+  local hub="${CODE_DIR:-$HOME/Code}/cliproxy-hub"
+  if [[ -d "$hub" && ! -e "$hub/.env" ]]; then
+    (cd "$VAULT_DIR" && envpilot pull -e development -f "$hub/.env" --force) </dev/null &>/dev/null &&
+      chmod 600 "$hub/.env" && success "Wrote cliproxy-hub/.env"
+  fi
+
+  # The proxy starts with a default config when installed; restart it on the real one.
+  if brew list cliproxyapi &>/dev/null; then
+    brew services restart cliproxyapi >/dev/null && success "cliproxyapi restarted"
+  fi
+  sign_in_mcp_servers
+  info "Files without a fixed home (Android keystores, …) are in ${VAULT_DIR/#$HOME/~}"
+}

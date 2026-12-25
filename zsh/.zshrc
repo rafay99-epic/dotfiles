@@ -237,9 +237,6 @@ uu=38;2;187;154;247:un=38;2;86;95;137:gu=38;2;187;154;247:gn=38;2;86;95;137:\
 
 # Aliases defined further down (after kaku.zsh source) so kaku's `ll`/`la`/`l`
 # overrides don't clobber them.
-# thefuck — lazy. `thefuck --alias` boots Python (~80ms), so only pay for it the
-# first time `fuck` is typed; the eval replaces this stub with the real function.
-fuck() { unfunction fuck; eval "$(thefuck --alias)"; fuck "$@"; }
 
 #-------------------
 #phone recording
@@ -262,14 +259,6 @@ rbenv() { unfunction rbenv; eval "$(command rbenv init - zsh)"; rbenv "$@"; }
 # bun completions
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
-# AeroSpace profile sync
-aerospace-sync() {
-  local script="$HOME/.local/bin/aerospace-sync"
-  [[ ! -x "$script" ]] && echo "Error: aerospace-sync not found" >&2 && return 1
-  "$script"
-}
-alias dock='aerospace-sync'
-alias undock='aerospace-sync'
 # killport <port> — kills whatever is listening on a TCP port (see bin/killport)
 
 # bun
@@ -361,7 +350,7 @@ fi
 
 
 # cubic
-export PATH="/Users/prometheus/.cubic/bin":$PATH
+export PATH="$HOME/.cubic/bin":$PATH
 
 # --- convex-switch ---------------------------------------------------------
 # Auto-activate the linked Convex account when you cd into a project, and
@@ -382,7 +371,7 @@ _convex_switch_hook   # run once for the current directory
 # --- end convex-switch -----------------------------------------------------
 
 # Added by LM Studio CLI (lms)
-export PATH="$PATH:/Users/prometheus/.lmstudio/bin"
+export PATH="$PATH:$HOME/.lmstudio/bin"
 # End of LM Studio CLI section
 
 # loadout — agent skill hub

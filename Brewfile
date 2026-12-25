@@ -1,64 +1,135 @@
 # =============================================================================
-# Prometheus Dotfiles — Brewfile  (core, always installed)
+# Prometheus Dotfiles — Brewfile  (every package and app, one list)
 # =============================================================================
 #
 #  Apply:    brew bundle --file=Brewfile
-#  Verify:   brew bundle check --file=Brewfile
-#  Cleanup:  brew bundle cleanup --file=Brewfile --force   (DANGEROUS)
+#  Verify:   brew bundle check --file=Brewfile --verbose
+#  Cleanup:  brew bundle cleanup --file=Brewfile   (lists extras; --force removes)
 #
-#  WM-specific packages live in Brewfile.omniwm / Brewfile.aerospace.
-#  Optional GUI apps (Ghostty, Cursor, Claude, Spotify) are
-#  prompted individually by install.sh — they're not in this Brewfile so
-#  someone running `brew bundle` directly doesn't get every app forced on.
+#  Apps that Homebrew doesn't carry (Umbra, Edits, FacePilot, …) are downloaded
+#  by install.d/50-apps.sh. Xcode is installed by hand.
+#
+#  `trusted: true` is required on third-party taps: Homebrew refuses to load
+#  them on a fresh machine otherwise.
 #
 # =============================================================================
 
-# ── Shells & Prompts ─────────────────────────────────────────────────────────
+# ── Shell ───────────────────────────────────────────────────────────────────
 brew "fish"
 brew "starship"
 brew "fastfetch"
+brew "atuin"                        # shell history (Ctrl+R)
+brew "fzf"
+brew "zoxide"                       # `cd` that learns frequent dirs
+brew "zsh-autosuggestions"
+brew "zsh-syntax-highlighting"
+brew "zsh-history-substring-search" # fzf-tab has no formula: install.d/40-shells.sh
 
-# ── Zsh plugins ──────────────────────────────────────────────────────────────
-# fish-like input experience for zsh. fzf-tab is git-cloned by install.sh
-# (no homebrew formula).
-brew "zsh-autosuggestions"          # greyed-out inline suggestions
-brew "zsh-syntax-highlighting"      # colour as you type
-brew "zsh-history-substring-search" # Ctrl+↑/↓ fuzzy-walk history
+# ── CLI tools ───────────────────────────────────────────────────────────────
+brew "bat"
+brew "eza"
+brew "lsd"
+brew "jq"
+brew "ripgrep"
+brew "gh"
+brew "git-delta"                    # diff pager set in git/.gitconfig
+brew "gitleaks"
+brew "neovim"                       # core.editor in git/.gitconfig
+brew "coreutils"                    # GNU `timeout` and friends
+brew "shellcheck"                   # required before committing to this repo
+brew "cloc"                         # used by bin/bigfiles
+brew "pv"                           # used by bin/archive-project
+brew "zstd"                         # used by bin/archive-project
+brew "mas"                          # App Store apps: see install.d/50-apps.sh
+brew "mole"                         # disk cleanup
 
-# ── CLI Tools ───────────────────────────────────────────────────────────────
-brew "bat"            # better cat with syntax highlighting
-brew "eza"            # modern ls
-brew "lsd"            # alternative ls with icons
-brew "fzf"            # fuzzy finder
-brew "zoxide"         # smart cd replacement (`cd` learns frequent dirs)
-brew "thefuck"        # corrects mistyped commands
-brew "jq"             # JSON processor
-brew "git-delta"      # pretty git diffs (referenced by ~/.gitconfig)
-brew "atuin"          # magical shell history (SQLite-backed, Ctrl+R replacement)
-brew "pv"             # pipe viewer — progress bars for tar / cp / etc. (used by archive-project)
-brew "zstd"           # fast compression — used by archive-project for tarballs
+# ── Languages & runtimes ────────────────────────────────────────────────────
+brew "nvm"                          # Node (zsh)
+brew "fnm"                          # Node (fish)
+brew "pnpm"
+brew "rbenv"
+brew "openjdk@17"
+brew "openjdk@21"
+brew "php@8.2"
+brew "composer"
+brew "python@3.14"
+brew "python-tk@3.14"
+brew "pipx"
 
-# ── Runtimes & Languages ────────────────────────────────────────────────────
-brew "rbenv"          # Ruby version manager
-brew "nvm"            # Node version manager
-brew "fnm"            # fast Node manager (fish-friendly)
-brew "openjdk@17"     # JDK 17
+# ── Databases & containers ──────────────────────────────────────────────────
+# Installed but not started at login. Start one with `brew services run <name>`.
+brew "postgresql@17"
+brew "postgis"
+brew "mysql"
+brew "redis"
+brew "colima"                       # container runtime SQLPilot uses
+brew "docker"
 
-# ── Mobile / hardware ───────────────────────────────────────────────────────
-brew "scrcpy"         # Android screen mirror
-cask "android-platform-tools" # adb, needed by scrcpy and bin/phone-mirror
+# ── Mobile ──────────────────────────────────────────────────────────────────
+brew "cocoapods"
+brew "xcodegen"
+brew "swiftlint"
+brew "scrcpy"
+cask "android-platform-tools"       # adb, needed by scrcpy and bin/phone-mirror
+brew "cameroncooke/axe/axe", trusted: true
+brew "getsentry/xcodebuildmcp/xcodebuildmcp", trusted: true
 
-# ── Own CLIs (rafay99-epic/apps tap) ────────────────────────────────────────
-tap  "rafay99-epic/apps"
-brew "rafay99-epic/apps/fvx"   # per-folder Flutter version (flutter/dart shims)
-brew "rafay99-epic/apps/cvx"   # per-folder Convex account (cd hook in .zshrc)
+# ── Audio, video, images ────────────────────────────────────────────────────
+brew "ffmpeg"
+brew "flac"
+brew "portaudio"
+brew "potrace"
+brew "whisper.cpp"
 
-# ── Window / keyboard ───────────────────────────────────────────────────────
-cask "hammerspoon"    # monitor focus shortcuts (see hammerspoon/init.lua)
+# ── AI & project CLIs ───────────────────────────────────────────────────────
+brew "cliproxyapi"                  # config and logins restored by the secrets module
+brew "clerk/stable/clerk", trusted: true
+cask "codex"
+cask "steipete/tap/codexbar", trusted: true
+
+# ── Own apps and CLIs (rafay99-epic/apps) ───────────────────────────────────
+tap  "rafay99-epic/apps", trusted: true
+brew "rafay99-epic/apps/envpilot"
+brew "rafay99-epic/apps/fvx"        # per-folder Flutter version
+brew "rafay99-epic/apps/cvx"        # per-folder Convex account
+cask "rafay99-epic/apps/coppice"
+cask "rafay99-epic/apps/quill"
+cask "rafay99-epic/apps/sqlpilot"
+cask "rafay99-epic/apps/vitals"
+
+# ── Windows, keyboard, menu bar ─────────────────────────────────────────────
+# The full tap name matters: plain "spaceman" is an unrelated app.
+cask "anomalyco/tap/spaceman", trusted: true # tiling WM (see spaceman/config.toml)
+cask "rectangle"
+cask "hammerspoon"                  # monitor focus (see hammerspoon/init.lua)
+cask "linearmouse"
+cask "raycast"
+cask "shottr"
+cask "vorssaint"
+
+# ── Editors & dev apps ──────────────────────────────────────────────────────
+cask "ghostty"
+cask "t3-code@nightly"
+cask "visual-studio-code"
+cask "grok-build-app"               # Cursor's current cask name
+cask "webstorm"
+cask "clion"
+cask "android-studio"
+cask "docker-desktop"
+cask "github"                       # GitHub Desktop
+cask "bruno"
+cask "pgadmin4"
+cask "sf-symbols"
+
+# ── Everyday apps ───────────────────────────────────────────────────────────
+cask "brave-browser"
+cask "google-chrome"
+cask "whatsapp"
+cask "tailscale-app"
+cask "localsend"
+cask "macpacker"
+cask "obs"
 
 # ── Fonts ───────────────────────────────────────────────────────────────────
+cask "font-hack"
 cask "font-jetbrains-mono-nerd-font"
-
-# Note: Porter (the sort-downloads replacement) is intentionally NOT installed
-# from here — manage it directly via the tap:
-#   brew install rafay99-epic/apps/porter

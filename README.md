@@ -1,6 +1,6 @@
 # Prometheus Dotfiles
 
-> macOS dotfiles — Tokyo Night themed, tiling WM, GPU terminal, and shell configs for Zsh & Fish.
+> macOS dotfiles — one Brewfile, a tiling WM, GPU terminal, and shell configs for Zsh & Fish.
 
 [![Docs](https://img.shields.io/badge/docs-dotfiles.rafay99.com-7aa2f7?style=flat-square)](https://dotfiles.rafay99.com)
 ![macOS](https://img.shields.io/badge/macOS-Sequoia-black?style=flat-square&logo=apple)
@@ -20,7 +20,7 @@ The script will:
 
 1. Clone this repo into `~/dotfiles`
 2. **Run the first-run config wizard** — asks a handful of questions (code dir, git identity, NAS yes/no + IP/user/share, Time Machine, archive-project) and writes your answers to `~/.config/dotfiles/local.env` (mode 0600, never committed)
-3. Show the interactive module picker — pick which install modules to run (Homebrew, window manager, symlinks, LaunchAgents, macOS tweaks, …)
+3. Show the interactive module picker — pick which install modules to run (Homebrew, apps, keys and logins, symlinks, LaunchAgents, macOS tweaks, …)
 4. Run each selected module — modules whose feature you said "no" to in the wizard skip themselves silently
 
 After it finishes, open a new terminal tab and log out / back in.
@@ -50,15 +50,13 @@ The committed `local.env.example` lists every supported key with comments — a 
 
 | Tool | Purpose |
 |------|---------|
-| [SketchyBar](https://github.com/FelixKratz/SketchyBar) | Floating, notch-aware menu bar — Tokyo Night |
-| [AeroSpace](https://github.com/nikitabobko/AeroSpace) | i3-inspired tiling window manager |
+| [Spaceman](https://anoma.ly/spaceman) | Tiling window manager |
 | [Ghostty](https://ghostty.org) | GPU-accelerated terminal — tabs, splits, blur |
 | [Starship](https://starship.rs) | Cross-shell prompt (Zsh + Fish) |
 | [Fastfetch](https://github.com/fastfetch-cli/fastfetch) | System info on every shell open |
 | [bat](https://github.com/sharkdp/bat) | Syntax-highlighted `cat` replacement |
 | [eza](https://github.com/eza-community/eza) | Modern `ls` with icons |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder — Ctrl+R, Ctrl+T |
-| [thefuck](https://github.com/nvbn/thefuck) | Corrects mistyped commands |
 | [lsd](https://github.com/lsd-rs/lsd) | Alternative `ls` replacement |
 | [CodexBar](https://github.com/steipete/CodexBar) | AI token usage tracker in menu bar |
 
@@ -67,13 +65,24 @@ The committed `local.env.example` lists every supported key with comments — a 
 The repo **is** the source of truth. `install.sh` creates symlinks from `~/.config/*` back into this repo — every edit inside `~/dotfiles/` is instantly live, and every change is automatically tracked by git.
 
 ```
-~/dotfiles/sketchybar/            <── ~/.config/sketchybar
-~/dotfiles/aerospace/aerospace.toml  <── ~/.config/aerospace/aerospace.toml
+~/dotfiles/spaceman/config.toml      <── ~/Library/Application Support/Spaceman/config.toml
 ~/dotfiles/ghostty/config            <── ~/.config/ghostty/config
 ~/dotfiles/starship/starship.toml    <── ~/.config/starship.toml
 ~/dotfiles/fish/config.fish          <── ~/.config/fish/config.fish
 ~/dotfiles/zsh/.zshrc                <── ~/.zshrc
+~/dotfiles/zsh/.zshenv               <── ~/.zshenv
+~/dotfiles/git/.gitconfig            <── ~/.gitconfig
+~/Code/loadout/AGENTS.md             <── ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, …
 ```
+
+## Fresh Mac
+
+1. Sign in to the App Store, then run the installer and select every module.
+2. `homebrew` installs everything in the [Brewfile](Brewfile).
+3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature. It asks you to sign in to GitHub, because FacePilot is private.
+4. `secrets` opens EnvPilot sign-in, puts SSH keys, signing keys, AI proxy logins and agent configs back in place, then signs in to your MCP servers.
+5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
+6. Install Xcode by hand. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft.
 
 ## Shell Configs
 
@@ -86,7 +95,6 @@ Both Zsh and Fish are fully mirrored — same PATH, same aliases, same tools.
 | Ruby | rbenv | rbenv |
 | Python | conda | conda |
 | Fuzzy finder | `fzf --zsh` | `fzf --fish` |
-| Autocorrect | thefuck | thefuck |
 
 **Shared aliases**
 
@@ -105,18 +113,13 @@ Both Zsh and Fish are fully mirrored — same PATH, same aliases, same tools.
 ## Useful Commands
 
 ```bash
-# Reload SketchyBar after a config change
-sketchybar --reload
+# Install anything new in the Brewfile
+brew bundle --file=~/dotfiles/Brewfile
 
-# Restart SketchyBar service
-brew services restart sketchybar
-
-# Reload AeroSpace config
-aerospace reload-config
+# List installed packages that are not in the Brewfile
+brew bundle cleanup --file=~/dotfiles/Brewfile
 
 # Verify all symlinks are correct
-readlink ~/.config/sketchybar
-readlink ~/.config/aerospace/aerospace.toml
 readlink ~/.config/ghostty/config
 readlink ~/.config/starship.toml
 readlink ~/.config/fish/config.fish

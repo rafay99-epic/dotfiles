@@ -7,7 +7,7 @@
 #
 #  Layout:
 #
-#    ╭─  ~/dots/sketchybar  main ●✚⇡ +12 -3       node v22  docker  k8s prod                10:42
+#    ╭─  ~/dots/starship  main ●✚⇡ +12 -3       node v22  docker  k8s prod                10:42
 #    ╰─ took 2.3s ✗1 ❯
 #
 #  Top-left  : directory → git branch → git status → git state → git metrics
