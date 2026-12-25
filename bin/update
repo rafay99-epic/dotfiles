@@ -62,7 +62,7 @@ if command -v brew &>/dev/null; then
   brew upgrade --cask || warn "Some casks could not be upgraded"
   if [[ -f "$DOTFILES/Brewfile" ]]; then
     info "brew bundle (Brewfile)..."
-    brew bundle --file="$DOTFILES/Brewfile" --no-lock 2>&1 | tail -3 || warn "brew bundle reported issues"
+    brew bundle --file="$DOTFILES/Brewfile" 2>&1 | tail -3 || warn "brew bundle reported issues"
   fi
   info "brew cleanup..."
   brew cleanup --quiet

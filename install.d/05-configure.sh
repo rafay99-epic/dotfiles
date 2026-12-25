@@ -98,8 +98,8 @@ module_configure() {
     else
       info "[dry-run] would create $cfg_path via interactive wizard"
     fi
-    # Load any existing config so subsequent dry-run modules see real values.
-    [[ -r "$cfg_path" ]] && source "$DOTFILES/bin/lib/dotfiles-config.sh"
+    # The loader falls back to defaults when there is no config yet.
+    source "$DOTFILES/bin/lib/dotfiles-config.sh"
     return 0
   fi
 
