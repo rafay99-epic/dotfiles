@@ -176,6 +176,21 @@ module_macos() {
     NEEDS_SYSTEMUI_RESTART=true
   fi
 
+  # ── Menu Bar Icons ──────────────────────────────────────────────────────
+  if prompt "Hide the Rectangle and keyboard input icons in the menu bar?"; then
+    if [[ "$DRY_RUN" == false ]]; then
+      # Rectangle reads this at launch. Open the app again to reach its settings.
+      defaults write com.knollsoft.Rectangle hideMenubarIcon -bool true
+      defaults write com.apple.TextInputMenu visible -bool false
+      killall TextInputMenuAgent 2>/dev/null || true
+      success "Menu bar: Rectangle and keyboard input icons hidden (restart Rectangle if it is open)"
+      INSTALLED+=("macos: fewer menu bar icons")
+    else
+      dry "defaults write com.knollsoft.Rectangle hideMenubarIcon"
+      dry "defaults write com.apple.TextInputMenu visible"
+    fi
+  fi
+
   # ── Battery ─────────────────────────────────────────────────────────────
   if prompt "Show battery percentage in menu bar?"; then
     if [[ "$DRY_RUN" == false ]]; then
@@ -195,6 +210,9 @@ module_macos() {
   echo ""
   echo -e "    ${BOLD}Finder${RESET}"
   echo -e "      • Remove Recents → right-click it in the sidebar → Remove from Sidebar"
+  echo ""
+  echo -e "    ${BOLD}Menu Bar${RESET}"
+  echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off"
   echo ""
   echo -e "    ${BOLD}Displays${RESET}"
   echo -e "      • Disable True Tone → Displays → uncheck True Tone"
