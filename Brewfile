@@ -128,6 +128,7 @@ cask "whatsapp"
 cask "tailscale-app"
 cask "localsend"
 cask "macpacker"
+cask "obs"
 
 # ── App Store (sign in to the App Store first) ──────────────────────────────
 mas "TestFlight", id: 899247664
