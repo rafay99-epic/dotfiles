@@ -11,9 +11,13 @@
 FLUTTER_VERSION="3.47.2"
 
 ANDROID_SDK="$HOME/Library/Android/sdk"
+# The newest version whose `sdkmanager --licenses` still prints what `flutter doctor`
+# reads. From 23.0 on, Flutter reports "Android license status unknown". Don't
+# install "latest" next to it: Flutter would pick that one.
+CMDLINE_TOOLS="cmdline-tools/22.0"
 ANDROID_IMAGE="system-images/android-36/google_apis_playstore/arm64-v8a"
 ANDROID_PACKAGES=(
-  "cmdline-tools/latest"
+  "$CMDLINE_TOOLS"
   "platform-tools"
   "emulator"
   "$ANDROID_IMAGE"
@@ -85,9 +89,8 @@ mobile_android() {
     fi
     mkdir -p "$ANDROID_SDK"
     # `yes` is killed by the closed pipe when sdkmanager ends, hence the || true.
-    # A licence that was not accepted makes the install below fail.
-    { yes 2>/dev/null || true; } | sdkmanager --sdk_root="$ANDROID_SDK" --licenses >/dev/null || true
-    if sdkmanager --sdk_root="$ANDROID_SDK" "${missing[@]}" >/dev/null; then
+    if sdkmanager --sdk_root="$ANDROID_SDK" "${missing[@]}" >/dev/null &&
+      { yes 2>/dev/null || true; } | "$ANDROID_SDK/$CMDLINE_TOOLS/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses >/dev/null; then
       success "Android SDK: ${#missing[@]} packages"
       INSTALLED+=("Android SDK")
     else
@@ -98,7 +101,7 @@ mobile_android() {
   fi
 
   # The copy inside the SDK, so it finds the packages above.
-  avdmanager="$ANDROID_SDK/cmdline-tools/latest/bin/avdmanager"
+  avdmanager="$ANDROID_SDK/$CMDLINE_TOOLS/bin/avdmanager"
   for entry in "${ANDROID_EMULATORS[@]}"; do
     name="${entry%%:*}"
     device="${entry#*:}"
