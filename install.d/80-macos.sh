@@ -91,6 +91,19 @@ module_macos() {
     pin_dock_apps
   fi
 
+  if prompt "Lock the Mac with Cmd + the top-right corner?"; then
+    if [[ "$DRY_RUN" == false ]]; then
+      # 13 = Lock Screen, 1048576 = only while Cmd is held
+      defaults write com.apple.dock wvous-tr-corner -int 13
+      defaults write com.apple.dock wvous-tr-modifier -int 1048576
+      success "Hot corner: Cmd + top-right locks the screen"
+      INSTALLED+=("macos: lock hot corner")
+    else
+      dry "defaults write com.apple.dock wvous-tr-corner/wvous-tr-modifier"
+    fi
+    NEEDS_DOCK_RESTART=true
+  fi
+
   # ── Finder ──────────────────────────────────────────────────────────────
   if prompt "Apply Finder tweaks (path bar, status bar, hidden files, list view, open to home, no sidebar tags, folders first, extensions, no .DS_Store on external drives)?"; then
     if [[ "$DRY_RUN" == false ]]; then
