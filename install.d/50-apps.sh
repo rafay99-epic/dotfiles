@@ -112,6 +112,24 @@ install_facepilot() {
   rm -rf "$dir"
 }
 
+# install_mas <app name> <App Store id>
+# `mas` waits forever when nobody is signed in to the App Store, so it gets a
+# time limit. Kept out of the Brewfile because there it froze the whole install.
+install_mas() {
+  if [[ -d "$APPS_DIR/$1.app" ]]; then
+    success "Already installed: $1"
+    SKIPPED+=("$1")
+  elif [[ "$DRY_RUN" == true ]]; then
+    dry "mas install $2 ($1)"
+  elif timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
+    success "Installed: $1"
+    INSTALLED+=("$1")
+  else
+    warn "$1 did not install. Sign in to the App Store, then: mas install $2"
+    ERRORS+=("$1: sign in to the App Store, then run: mas install $2")
+  fi
+}
+
 module_apps() {
   heading "Apps outside Homebrew"
 
@@ -135,4 +153,8 @@ module_apps() {
   npm_install "command-code" "command -v cmd" "command-code"
   npm_install "opencode" "command -v opencode" "opencode-ai"
   npm_install "backlog" "command -v backlog" "backlog.md"   # backlog MCP server
+
+  heading "App Store"
+  install_mas "TestFlight" 899247664
+  install_mas "CleanMyKeyboard" 6468120888
 }

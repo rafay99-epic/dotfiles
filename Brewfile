@@ -40,7 +40,7 @@ brew "shellcheck"                   # required before committing to this repo
 brew "cloc"                         # used by bin/bigfiles
 brew "pv"                           # used by bin/archive-project
 brew "zstd"                         # used by bin/archive-project
-brew "mas"                          # installs the App Store apps below
+brew "mas"                          # App Store apps: see install.d/50-apps.sh
 brew "mole"                         # disk cleanup
 
 # ── Languages & runtimes ────────────────────────────────────────────────────
@@ -129,10 +129,6 @@ cask "tailscale-app"
 cask "localsend"
 cask "macpacker"
 cask "obs"
-
-# ── App Store (sign in to the App Store first) ──────────────────────────────
-mas "TestFlight", id: 899247664
-mas "CleanMyKeyboard", id: 6468120888
 
 # ── Fonts ───────────────────────────────────────────────────────────────────
 cask "font-hack"

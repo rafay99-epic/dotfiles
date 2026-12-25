@@ -47,7 +47,7 @@ module_homebrew() {
         success "Brewfile applied"
         INSTALLED+=("Brewfile")
       else
-        error "brew bundle reported errors (App Store apps need you signed in to the App Store)"
+        error "brew bundle reported errors"
         ERRORS+=("brew bundle: some entries failed, see above")
       fi
     else
