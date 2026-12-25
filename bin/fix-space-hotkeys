@@ -1,0 +1,18 @@
+#!/bin/bash
+# Rebind Cmd+1..7 to "Switch to Desktop 1..7" in macOS symbolic hotkeys.
+# Apple's format is (asciiCharacter, virtualKeyCode, modifierMask).
+# Writing the keycode into slot 0 (a common copy-paste bug) makes System Settings
+# display the shortcut while WindowServer never matches it.
+set -euo pipefail
+
+CMD=1048576  # 0x100000
+
+# hotkeyID:ascii:keycode  -- desktop 1..7
+for entry in 118:49:18 119:50:19 120:51:20 121:52:21 122:53:23 123:54:22 124:55:26; do
+  IFS=: read -r id ascii keycode <<< "$entry"
+  defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$id" \
+    "<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>$ascii</integer><integer>$keycode</integer><integer>$CMD</integer></array></dict></dict>"
+done
+
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+echo "Cmd+1..7 rebound to Desktop 1..7."

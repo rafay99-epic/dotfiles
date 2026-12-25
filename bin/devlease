@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# devlease: give each agent its own iOS simulator / Android emulator.
+#
+#   devlease claim ios|android [owner]   boot a free device, print its id
+#                                        (simulator UDID or emulator-NNNN)
+#   devlease release <id>                shut that device down, free the lease
+#   devlease list                        show current leases
+#
+# Never hands out a device that is already booted or leased, so an agent never
+# drives a device you or another agent is using. If every iPhone simulator is
+# busy it creates a throwaway one (deleted on release). Leases older than
+# DEVLEASE_TTL_MIN (default 180) count as abandoned and are reclaimed.
+set -euo pipefail
+
+DIR="${DEVLEASE_DIR:-$HOME/.cache/devlease}"
+TTL_MIN="${DEVLEASE_TTL_MIN:-180}"
+SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+ADB="$SDK/platform-tools/adb"
+EMU="$SDK/emulator/emulator"
+OWNER="agent"
+mkdir -p "$DIR"
+
+log() { echo "devlease: $*" >&2; }
+
+# Take lease $1 atomically (mkdir either creates or fails). Fails if held.
+take() {
+  mkdir "$DIR/$1" 2>/dev/null || return 1
+  echo "$OWNER $(date +%s)" >"$DIR/$1/owner"
+}
+
+release() {
+  local id=$1
+  if [[ -d "$DIR/ios-$id" ]]; then
+    xcrun simctl shutdown "$id" 2>/dev/null || true
+    [[ -f "$DIR/ios-$id/created" ]] && xcrun simctl delete "$id"
+    rm -rf "$DIR/ios-$id"
+  elif [[ -d "$DIR/$id" && $id == emulator-* ]]; then
+    "$ADB" -s "$id" emu kill >/dev/null 2>&1 || true
+    local avd
+    avd=$(cat "$DIR/$id/avd" 2>/dev/null || true)
+    [[ -n $avd ]] && rm -rf "${DIR:?}/avd-$avd"
+    rm -rf "${DIR:?}/$id"
+  else
+    log "no lease for $id"; return 1
+  fi
+  log "released $id"
+}
+
+# Reclaim leases whose owner never released them.
+gc() {
+  local d age
+  for d in "$DIR"/ios-* "$DIR"/emulator-*; do
+    [[ -f "$d/owner" ]] || continue
+    age=$(( ($(date +%s) - $(awk '{print $2}' "$d/owner")) / 60 ))
+    if (( age >= TTL_MIN )); then
+      log "reclaiming abandoned lease ${d##*/} (${age}m old)"
+      release "$(basename "$d" | sed 's/^ios-//')" || true
+    fi
+  done
+}
+
+claim_ios() {
+  local udid type
+  # Shutdown iPhones only: a booted simulator is someone else's.
+  while read -r udid; do
+    take "ios-$udid" || continue
+    log "booting iOS simulator $udid"
+    xcrun simctl bootstatus "$udid" -b >/dev/null || { release "$udid"; return 1; }
+    echo "$udid"; return
+  done < <(xcrun simctl list devices available -j |
+    jq -r '.devices[][] | select((.name|startswith("iPhone")) and .state=="Shutdown") | .udid')
+
+  type=$(xcrun simctl list devices available -j |
+    jq -r '[.devices[][] | select(.name|startswith("iPhone"))][0].deviceTypeIdentifier')
+  udid=$(xcrun simctl create "devlease-$(date +%s)" "$type")
+  take "ios-$udid"; touch "$DIR/ios-$udid/created"
+  log "all simulators busy, created $udid; booting"
+  xcrun simctl bootstatus "$udid" -b >/dev/null || { release "$udid"; return 1; }
+  echo "$udid"
+}
+
+claim_android() {
+  local running avd port serial=""
+  running=$("$ADB" devices | awk '/^emulator-/{print $1}' |
+    while read -r s; do "$ADB" -s "$s" emu avd name 2>/dev/null | head -1; done | tr -d '\r')
+
+  for avd in $("$EMU" -list-avds); do
+    grep -qx "$avd" <<<"$running" && continue   # already running: someone's using it
+    take "avd-$avd" || continue
+    serial=""
+    for ((port = 5554; port <= 5584; port += 2)); do
+      grep -q "^emulator-$port" < <("$ADB" devices) && continue
+      take "emulator-$port" && { serial="emulator-$port"; break; }
+    done
+    [[ -n $serial ]] || { rm -rf "$DIR/avd-$avd"; log "no free emulator port"; return 1; }
+    echo "$avd" >"$DIR/$serial/avd"
+    log "booting Android emulator $avd as $serial"
+    nohup "$EMU" -avd "$avd" -port "$port" -no-snapshot-save -no-boot-anim \
+      >"$DIR/$serial/emulator.log" 2>&1 &
+    "$ADB" -s "$serial" wait-for-device
+    for _ in $(seq 120); do
+      [[ $("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]] &&
+        { echo "$serial"; return; }
+      sleep 2
+    done
+    log "$serial did not finish booting"; release "$serial"; return 1
+  done
+  log "every AVD is running or leased; create another AVD in Android Studio"; return 1
+}
+
+case "${1:-}" in
+  claim)
+    OWNER="${3:-agent}"; gc
+    case "${2:-}" in
+      ios) claim_ios ;;
+      android) claim_android ;;
+      *) log "usage: devlease claim ios|android [owner]"; exit 2 ;;
+    esac ;;
+  release) release "${2:?usage: devlease release <id>}" ;;
+  list)
+    for d in "$DIR"/ios-* "$DIR"/emulator-*; do
+      [[ -f "$d/owner" ]] || continue
+      read -r who ts <"$d/owner"
+      echo "${d##*/}  $who  $(( ($(date +%s) - ts) / 60 ))m"
+    done ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
