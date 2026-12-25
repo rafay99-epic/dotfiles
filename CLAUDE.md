@@ -71,6 +71,7 @@ dotfiles/
 │   ├── 40-shells.sh            # fzf-tab, NvChad
 │   ├── 50-apps.sh              # Apps and CLIs Homebrew doesn't carry (signature-checked downloads)
 │   ├── 55-secrets.sh           # Restores keys and logins from EnvPilot
+│   ├── 58-mobile.sh            # Flutter (fvx), Android SDK + emulators, iOS simulator
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
 │   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   ├── 70-launchd.sh           # Time Machine + NAS auto-mount LaunchAgents

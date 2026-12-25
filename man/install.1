@@ -137,6 +137,10 @@ Restores SSH keys, signing keys, AI proxy logins, agent configs and MCP servers
 from an EnvPilot project. Opens a browser to sign in. Asks before replacing a
 file, and keeps a backup.
 .TP
+.B mobile
+Flutter through fvx, the Android SDK with two emulators, and the iOS simulator
+if Xcode has none. Downloads several GB. Run it after Xcode is installed.
+.TP
 .B macos
 macOS preferences via
 .BR defaults (1):
@@ -173,6 +177,7 @@ When no selection flag is given, the script opens a numbered picker:
 [ ] homebrew    \- Homebrew + Brewfile + Node + Bun
 [ ] apps        \- Apps and CLIs Homebrew does not carry
 [ ] secrets     \- Keys and logins from EnvPilot
+[ ] mobile      \- Flutter, Android SDK + emulators, iOS simulator
 [ ] macos       \- macOS preferences
 [ ] launchd     \- LaunchAgents
 [ ] shells      \- Shell plugins and Neovim

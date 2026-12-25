@@ -83,6 +83,7 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 4. `secrets` opens EnvPilot sign-in, puts SSH keys, signing keys, AI proxy logins and agent configs back in place, then signs in to your MCP servers.
 5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
 6. Install Xcode by hand. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft.
+7. With Xcode in place, run `./install.sh --only=mobile` for Flutter, the Android SDK with two emulators, and the iOS simulator.
 
 ## Shell Configs
 

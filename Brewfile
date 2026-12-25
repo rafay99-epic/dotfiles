@@ -70,6 +70,7 @@ brew "cocoapods"
 brew "xcodegen"
 brew "swiftlint"
 brew "scrcpy"
+cask "android-commandlinetools"     # sdkmanager, used by install.d/58-mobile.sh
 cask "android-platform-tools"       # adb, needed by scrcpy and bin/phone-mirror
 brew "cameroncooke/axe/axe", trusted: true
 brew "getsentry/xcodebuildmcp/xcodebuildmcp", trusted: true
@@ -111,6 +112,7 @@ cask "vorssaint"
 cask "ghostty"
 cask "t3-code@nightly"
 cask "visual-studio-code"
+vscode "envpilot.envpilot"
 cask "grok-build-app"               # Cursor's current cask name
 cask "webstorm"
 cask "clion"

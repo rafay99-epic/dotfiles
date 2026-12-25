@@ -35,6 +35,7 @@
 #    install.d/40-shells.sh  — fzf-tab and other shell plugins
 #    install.d/50-apps.sh    — Apps and CLIs that Homebrew doesn't carry
 #    install.d/55-secrets.sh — Keys and logins from EnvPilot
+#    install.d/58-mobile.sh  — Flutter, Android SDK + emulators, iOS simulator
 #    install.d/60-symlinks.sh — All dotfile symlinks
 #    install.d/65-agents.sh  — loadout skills and AGENTS.md for every AI agent
 #    install.d/70-launchd.sh — Time Machine + NAS auto-mount LaunchAgents
@@ -177,6 +178,12 @@ if should_run secrets; then
   # shellcheck source=install.d/55-secrets.sh
   source "$DOTFILES/install.d/55-secrets.sh"
   module_secrets
+fi
+
+if should_run mobile; then
+  # shellcheck source=install.d/58-mobile.sh
+  source "$DOTFILES/install.d/58-mobile.sh"
+  module_mobile
 fi
 
 if should_run macos; then
