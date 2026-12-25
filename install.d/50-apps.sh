@@ -2,7 +2,7 @@
 # =============================================================================
 # install.d/50-apps.sh — Apps and CLIs that Homebrew doesn't carry
 # =============================================================================
-# No prompts: edit the list in module_apps to change what gets installed.
+# No prompts: edit the list in each_app to change what gets installed.
 # Everything Homebrew has lives in ./Brewfile instead.
 #
 # Every downloaded app must be signed by the expected Apple developer team and
@@ -52,11 +52,43 @@ install_app_file() {
   return "$rc"
 }
 
+# download_app <app name> <team id> <command that prints the download URL...>
+# Starts the download in the background; install_app picks up the finished file.
+download_app() {
+  local name="$1" file="$APP_DOWNLOADS/$1"
+  shift 2
+  [[ "$DRY_RUN" == true || -d "$APPS_DIR/$name.app" ]] && return 0
+  info "Downloading $name..."
+  {
+    url="$("$@")"
+    [[ -n "$url" ]] && curl -fsSL "$url" -o "$file.part" && mv "$file.part" "$file"
+  } 2>/dev/null &
+  APP_DOWNLOAD_PIDS+=("$!")
+}
+
+# start_app_downloads → fetch every app at once, in the background
+start_app_downloads() {
+  APP_DOWNLOADS="$(mktemp -d)"
+  APP_DOWNLOAD_PIDS=()
+  # Background jobs ignore Ctrl+C, so stop them here when the script ends.
+  trap stop_app_downloads EXIT
+  trap 'exit 130' INT
+  each_app download_app
+}
+
+stop_app_downloads() {
+  local pid
+  for pid in ${APP_DOWNLOAD_PIDS[@]+"${APP_DOWNLOAD_PIDS[@]}"}; do
+    pkill -P "$pid" 2>/dev/null
+    kill "$pid" 2>/dev/null
+  done
+  rm -rf "$APP_DOWNLOADS"
+}
+
 # install_app <app name> <team id> <command that prints the download URL...>
 # Skips apps that are already installed (they update themselves).
 install_app() {
-  local name="$1" team="$2" url file
-  shift 2
+  local name="$1" team="$2" file="$APP_DOWNLOADS/$1"
 
   if [[ -d "$APPS_DIR/$name.app" ]]; then
     success "Already installed: $name"
@@ -69,9 +101,7 @@ install_app() {
   fi
 
   info "Installing $name..."
-  url="$("$@")"
-  file="$(mktemp)"
-  if [[ -n "$url" ]] && curl -fsSL "$url" -o "$file" && install_app_file "$name" "$team" "$file"; then
+  if [[ -f "$file" ]] && install_app_file "$name" "$team" "$file"; then
     success "Installed: $name"
     INSTALLED+=("$name")
   else
@@ -130,20 +160,29 @@ install_mas() {
   fi
 }
 
+# each_app <download_app|install_app> → runs it for every app in the list
+each_app() {
+  "$1" "Umbra" KYSECZZ36U \
+    latest_from_appcast https://replay-umbra-distribution.s3.amazonaws.com/changelog.xml
+  "$1" "Edits" 777W53UFB2 \
+    latest_from_appcast https://edits.instagram.com/macos/appcast.xml
+  # The launcher installs PdfCraft, CADCraft and WordCraft from its own window.
+  "$1" "ArtCraft Launcher" DJ6XS33FX8 \
+    latest_from_github storytold/craft-launcher 'macos-universal\.dmg$'
+  "$1" "EasyCLIProxyAPI" QGB5U2U29X \
+    latest_from_github router-for-me/EasyCLIProxyAPI '^EasyCLIProxyAPI-v.*Darwin-aarch64\.dmg$'
+  "$1" "Command Code" LQUM87VV79 \
+    latest_from_github CommandCodeAI/desktop '^CommandCode-arm64\.dmg$'
+}
+
 module_apps() {
   heading "Apps outside Homebrew"
 
-  install_app "Umbra" KYSECZZ36U \
-    latest_from_appcast https://replay-umbra-distribution.s3.amazonaws.com/changelog.xml
-  install_app "Edits" 777W53UFB2 \
-    latest_from_appcast https://edits.instagram.com/macos/appcast.xml
-  # The launcher installs PdfCraft, CADCraft and WordCraft from its own window.
-  install_app "ArtCraft Launcher" DJ6XS33FX8 \
-    latest_from_github storytold/craft-launcher 'macos-universal\.dmg$'
-  install_app "EasyCLIProxyAPI" QGB5U2U29X \
-    latest_from_github router-for-me/EasyCLIProxyAPI '^EasyCLIProxyAPI-v.*Darwin-aarch64\.dmg$'
-  install_app "Command Code" LQUM87VV79 \
-    latest_from_github CommandCodeAI/desktop '^CommandCode-arm64\.dmg$'
+  # Started by start_app_downloads, before Homebrew. A failed one is reported below.
+  wait
+  APP_DOWNLOAD_PIDS=()
+  each_app install_app
+  rm -rf "$APP_DOWNLOADS"
   install_facepilot
 
   heading "AI and mobile CLIs"

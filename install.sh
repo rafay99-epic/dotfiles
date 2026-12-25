@@ -162,6 +162,13 @@ esac
 # Differs from the catalog order in 01-menu.sh: packages come first, because
 # apps needs jq, gh and npm, and secrets needs envpilot.
 
+# App downloads run in the background while Homebrew works.
+if should_run apps; then
+  # shellcheck source=install.d/50-apps.sh
+  source "$DOTFILES/install.d/50-apps.sh"
+  start_app_downloads
+fi
+
 if should_run homebrew; then
   # shellcheck source=install.d/20-homebrew.sh
   source "$DOTFILES/install.d/20-homebrew.sh"
@@ -169,8 +176,6 @@ if should_run homebrew; then
 fi
 
 if should_run apps; then
-  # shellcheck source=install.d/50-apps.sh
-  source "$DOTFILES/install.d/50-apps.sh"
   module_apps
 fi
 

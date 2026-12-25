@@ -42,9 +42,23 @@ vault_paths() {
     awk '/ 0[46]00 / { print $1 }'
 }
 
-# Fetches files one at a time: `envpilot files pull` fails on a large project.
+# vault_get <path> → downloads one file, with retries; prints "ok <path>" or "failed <path>"
+vault_get() {
+  local try
+  for try in 1 2 3; do
+    # --force so a re-run picks up newer versions.
+    if (cd "$VAULT_DIR" && envpilot files get "$1" -e development --force) </dev/null &>/dev/null; then
+      echo "ok $1"
+      return 0
+    fi
+    sleep "$((try * 2))"
+  done
+  echo "failed $1"
+}
+
+# Fetches files one by one, five at a time: `envpilot files pull` fails on a large project.
 vault_download() {
-  local paths path try failed=0
+  local paths path result total count=0 failed=0
   paths="$(vault_paths)"
   if [[ -z "$paths" ]]; then
     # Forget the link, so the next run asks for the project again.
@@ -54,18 +68,20 @@ vault_download() {
     return 1
   fi
 
-  info "Downloading $(wc -l <<<"$paths" | tr -d ' ') files (about two minutes)..."
-  while IFS= read -r path; do
-    for try in 1 2 3; do
-      # --force so a re-run picks up newer versions.
-      (cd "$VAULT_DIR" && envpilot files get "$path" -e development --force) </dev/null &>/dev/null && break
-      if ((try == 3)); then
-        error "Could not download $path"
-        failed=$((failed + 1))
-      fi
-      sleep "$((try * 2))"
-    done
-  done <<<"$paths"
+  total="$(wc -l <<<"$paths" | tr -d ' ')"
+  info "Downloading $total files..."
+  export VAULT_DIR
+  export -f vault_get
+  # shellcheck disable=SC2016 # $1 is expanded by the bash that xargs starts, not here
+  while IFS=' ' read -r result path; do
+    count=$((count + 1))
+    if [[ "$result" == ok ]]; then
+      success "[$count/$total] $path"
+    else
+      error "[$count/$total] Could not download $path"
+      failed=$((failed + 1))
+    fi
+  done < <(tr '\n' '\0' <<<"$paths" | xargs -0 -n1 -P5 bash -c 'vault_get "$1"' _)
 
   if ((failed > 0)); then
     ERRORS+=("secrets: $failed files did not download — re-run ./install.sh --only=secrets")
