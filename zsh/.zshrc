@@ -377,8 +377,9 @@ export PATH="$PATH:$HOME/.lmstudio/bin"
 # loadout — agent skill hub
 export PATH="$HOME/Code/loadout/bin:$PATH"
 
-# --- fvx ---
 # Flutter/Dart shims: resolve the SDK per folder (.fvmrc, pubspec, ...), falling
-# back to ~/.flutter-sdk/current. Installed via Brewfile, managed by `fvx setup`.
+# back to ~/.flutter-sdk/current. `fvx setup` rewrites the block below, so keep
+# comments out of it.
+# --- fvx ---
 export PATH="$HOME/.fvx/shims":"$PATH"
 # --- end fvx ---
