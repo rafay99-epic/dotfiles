@@ -58,7 +58,8 @@ dotfiles/
 ├── starship/                   # prompt config
 ├── zsh/
 │   ├── .zshrc                  # interactive shell config
-│   └── .zprofile               # login shell — brew shellenv
+│   ├── .zprofile               # login shell — brew shellenv
+│   └── .zshenv                 # every shell — PATH, EnvPilot MCP key from the Keychain
 ├── Brewfile                    # every package and app Homebrew carries
 ├── install.sh                  # orchestrator — parses flags, picks modules, runs them in order
 ├── install.d/                  # installer modules — each defines module_<name>()
@@ -67,10 +68,11 @@ dotfiles/
 │   ├── 05-configure.sh         # first-run + --reconfigure wizard; writes ~/.config/dotfiles/local.env
 │   ├── 10-prereqs.sh           # always-on: macOS check, Xcode CLT, banner
 │   ├── 20-homebrew.sh          # Homebrew + Brewfile + Node (nvm) + Bun
-│   ├── 40-shells.sh            # fzf-tab and other shell plugins
+│   ├── 40-shells.sh            # fzf-tab, NvChad
 │   ├── 50-apps.sh              # Apps and CLIs Homebrew doesn't carry (signature-checked downloads)
 │   ├── 55-secrets.sh           # Restores keys and logins from EnvPilot
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
+│   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   ├── 70-launchd.sh           # Time Machine + NAS auto-mount LaunchAgents
 │   └── 80-macos.sh             # defaults write tweaks (Dock, Finder, …)
 ├── man/
@@ -105,6 +107,7 @@ Every value that's specific to a single user or machine — NAS IP and username,
 ### Secrets restore
 - `install.d/55-secrets.sh` downloads an EnvPilot project to `~/.local/share/dotfiles/vault` and copies each file to its home (`vault_dest` holds the mapping).
 - It fetches files one at a time because `envpilot files pull` returns a server error on a large project.
+- It also merges the saved MCP servers into `~/.claude.json` and runs `claude mcp login` for the ones that use a browser login.
 - The project is picked in EnvPilot's prompt. Don't write its name in this repo: the repo is public.
 
 ### Atuin (shell history)
@@ -238,7 +241,7 @@ Symlinks all dotfiles. Optionally installs Homebrew + all packages. Idempotent �
 
 - **Selection precedence** (highest first): `--only=` → `--skip=` → `--yes` → `$INSTALL_MODULES` → interactive picker (default).
 - **`--only` and `--skip` are mutually exclusive** — the orchestrator errors out if both are given.
-- **Interactive picker is pure bash** — no `whiptail` / `dialog` dependency, so it works on a bare macOS install. **Arrow keys** (or `j`/`k`) move the cursor, **Space** toggles the highlighted module, **a** selects all, **n** clears, **r** resets to defaults, **Enter** confirms and runs, **q** / **Esc** quits. Footer shows a live `Selected: X/7` counter.
+- **Interactive picker is pure bash** — no `whiptail` / `dialog` dependency, so it works on a bare macOS install. **Arrow keys** (or `j`/`k`) move the cursor, **Space** toggles the highlighted module, **a** selects all, **n** clears, **r** resets to defaults, **Enter** confirms and runs, **q** / **Esc** quits. Footer shows a live `Selected: X/8` counter.
 - **Flicker-free redraw**: the entire frame is built as one bash string and emitted in a single `printf` call. Each line ends with `\033[K` (clear-to-end-of-line) so leftover characters from the previous frame are wiped without a screen-clear flash. The color variables in `00-lib.sh` use ANSI-C quoting (`$'\e[...m'`) so both `echo -e` and `printf '%s'` render correctly.
 - **bash 3.2 compatible** — uses parallel indexed arrays instead of `declare -A`, so the picker works on macOS's stock `/bin/bash` on a fresh machine before Homebrew has installed anything else.
 - **`prereqs` is not in the picker** — it's the macOS / Xcode CLT / banner step that has to run before anything else can.

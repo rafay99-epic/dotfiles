@@ -93,7 +93,7 @@ install_facepilot() {
     dry "gh release download -R rafay99-epic/facepilot → /Applications"
     return 0
   fi
-  if ! gh auth status &>/dev/null; then
+  if ! ensure_gh; then
     warn "FacePilot needs GitHub access. Run: gh auth login, then ./install.sh --only=apps"
     ERRORS+=("FacePilot skipped: gh is not signed in")
     return 0
@@ -134,4 +134,5 @@ module_apps() {
   curl_install "maestro" "[[ -x \$HOME/.maestro/bin/maestro ]]" "https://get.maestro.mobile.dev"
   npm_install "command-code" "command -v cmd" "command-code"
   npm_install "opencode" "command -v opencode" "opencode-ai"
+  npm_install "backlog" "command -v backlog" "backlog.md"   # backlog MCP server
 }

@@ -133,8 +133,9 @@ EasyCLIProxyAPI, Command Code, FacePilot, Claude Code, Maestro and OpenCode.
 Each app is installed only if its Apple developer signature matches.
 .TP
 .B secrets
-Restores SSH keys, signing keys and AI proxy logins from an EnvPilot project.
-Opens a browser to sign in. Existing files are backed up, not overwritten.
+Restores SSH keys, signing keys, AI proxy logins, agent configs and MCP servers
+from an EnvPilot project. Opens a browser to sign in. Asks before replacing a
+file, and keeps a backup.
 .TP
 .B macos
 macOS preferences via
@@ -156,7 +157,12 @@ to the TrueNAS share at
 Shell plugins that don't ship via Homebrew \(em currently
 .B fzf-tab
 (git-cloned to
-.IR ~/.local/share/zsh/ ).
+.IR ~/.local/share/zsh/ ),
+plus the NvChad Neovim config.
+.TP
+.B agents
+Clones the loadout repo and links its skills and AGENTS.md into every AI
+agent's config folder.
 
 .SH INTERACTIVE PICKER
 When no selection flag is given, the script opens a numbered picker:
@@ -169,7 +175,8 @@ When no selection flag is given, the script opens a numbered picker:
 [ ] secrets     \- Keys and logins from EnvPilot
 [ ] macos       \- macOS preferences
 [ ] launchd     \- LaunchAgents
-[ ] shells      \- Shell plugins (fzf-tab)
+[ ] shells      \- Shell plugins and Neovim
+[ ] agents      \- AI agents (loadout)
 .EE
 .RE
 .PP

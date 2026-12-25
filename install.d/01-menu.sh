@@ -26,21 +26,23 @@ MODULES_AVAILABLE_NAMES=(
   macos
   launchd
   shells
+  agents
 )
 
 MODULES_AVAILABLE_DESC=(
   "Dotfile symlinks (~/.zshrc, ~/.config/*, ~/.local/bin/*)"
   "Homebrew + Brewfile (all packages and apps) + Node + Bun"
   "Apps and CLIs Homebrew does not carry (Umbra, Edits, FacePilot, …)"
-  "Keys and logins from EnvPilot (SSH, AI proxy, signing)"
+  "Keys and logins from EnvPilot (SSH, AI proxy, MCP servers, signing)"
   "macOS preferences (Dock, Finder, screenshots, …)"
   "LaunchAgents — Time Machine + NAS auto-mount"
-  "Shell plugins (fzf-tab)"
+  "Shell plugins and Neovim (fzf-tab, NvChad)"
+  "AI agents: loadout skills and AGENTS.md for Claude, Codex, OpenCode, …"
 )
 
 # Default selection: only symlinks is pre-checked.
 # (We re-initialize this in interactive_module_menu so successive runs are clean.)
-MODULES_SELECTED=(1 0 0 0 0 0 0)
+MODULES_SELECTED=(1 0 0 0 0 0 0 0)
 
 # ── Internal helpers ─────────────────────────────────────────────────────────
 _module_count() {

@@ -36,6 +36,7 @@
 #    install.d/50-apps.sh    — Apps and CLIs that Homebrew doesn't carry
 #    install.d/55-secrets.sh — Keys and logins from EnvPilot
 #    install.d/60-symlinks.sh — All dotfile symlinks
+#    install.d/65-agents.sh  — loadout skills and AGENTS.md for every AI agent
 #    install.d/70-launchd.sh — Time Machine + NAS auto-mount LaunchAgents
 #    install.d/80-macos.sh   — defaults write tweaks
 #
@@ -200,6 +201,12 @@ if should_run shells; then
   # shellcheck source=install.d/40-shells.sh
   source "$DOTFILES/install.d/40-shells.sh"
   module_shells
+fi
+
+if should_run agents; then
+  # shellcheck source=install.d/65-agents.sh
+  source "$DOTFILES/install.d/65-agents.sh"
+  module_agents
 fi
 
 # =============================================================================

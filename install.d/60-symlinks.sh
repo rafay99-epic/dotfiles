@@ -17,9 +17,11 @@ module_symlinks() {
   link "$DOTFILES/ghostty/config"                     "$HOME/.config/ghostty/config"
   link "$DOTFILES/zsh/.zshrc"                         "$HOME/.zshrc"
   link "$DOTFILES/zsh/.zprofile"                      "$HOME/.zprofile"
+  link "$DOTFILES/zsh/.zshenv"                        "$HOME/.zshenv"
   link "$DOTFILES/fish/config.fish"                   "$HOME/.config/fish/config.fish"
   link "$DOTFILES/fish/completions/bun.fish"          "$HOME/.config/fish/completions/bun.fish"
   link "$DOTFILES/git/.gitconfig"                     "$HOME/.gitconfig"
+  link "$DOTFILES/git/.gitignore_global"              "$HOME/.gitignore_global"
   link "$DOTFILES/hammerspoon/init.lua"               "$HOME/.hammerspoon/init.lua"
   link "$DOTFILES/spaceman/config.toml"               "$HOME/Library/Application Support/Spaceman/config.toml"
   # ── Always-on helpers ─────────────────────────────────────────────────────

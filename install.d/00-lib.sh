@@ -9,6 +9,7 @@
 #   - Logging:  info / success / warn / error / heading / dry
 #   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N; honors $DRY_RUN)
 #   - link <src> <dst>              → idempotent symlink with backup
+#   - has_tty / ensure_gh           → interactive check, GitHub sign-in
 #   - require_brew                  → exits if Homebrew is missing
 #   - brew_tap <tap>                → idempotent tap
 #   - brew_install <formula> [--cask] → idempotent install, populates global arrays
@@ -113,6 +114,19 @@ link() {
     dry "ln -sf $src $dst"
   fi
   LINKED+=("$label")
+}
+
+# ── Sign-in helpers ───────────────────────────────────────────────────────────
+# has_tty → can we talk to the user? (false in CI)
+has_tty() { { : </dev/tty; } 2>/dev/null; }
+
+# ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it
+ensure_gh() {
+  command -v gh &>/dev/null || return 1
+  gh auth status &>/dev/null && return 0
+  has_tty || return 1
+  info "Sign in to GitHub (needed for your private repos)"
+  gh auth login --hostname github.com --git-protocol https --web </dev/tty
 }
 
 # ── Brew guard ────────────────────────────────────────────────────────────────

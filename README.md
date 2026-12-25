@@ -70,15 +70,19 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 ~/dotfiles/starship/starship.toml    <── ~/.config/starship.toml
 ~/dotfiles/fish/config.fish          <── ~/.config/fish/config.fish
 ~/dotfiles/zsh/.zshrc                <── ~/.zshrc
+~/dotfiles/zsh/.zshenv               <── ~/.zshenv
+~/dotfiles/git/.gitconfig            <── ~/.gitconfig
+~/Code/loadout/AGENTS.md             <── ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, …
 ```
 
 ## Fresh Mac
 
 1. Sign in to the App Store, then run the installer and select every module.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
-3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature. FacePilot is private, so run `gh auth login` first.
-4. `secrets` signs in to EnvPilot and puts SSH keys, signing keys and AI proxy logins back in place.
-5. Install Xcode by hand. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft.
+3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature. It asks you to sign in to GitHub, because FacePilot is private.
+4. `secrets` opens EnvPilot sign-in, puts SSH keys, signing keys, AI proxy logins and agent configs back in place, then signs in to your MCP servers.
+5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
+6. Install Xcode by hand. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft.
 
 ## Shell Configs
 
