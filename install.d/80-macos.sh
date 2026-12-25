@@ -182,12 +182,15 @@ module_macos() {
       # Rectangle reads this at launch. Open the app again to reach its settings.
       defaults write com.knollsoft.Rectangle hideMenubarIcon -bool true
       defaults write com.apple.TextInputMenu visible -bool false
-      killall TextInputMenuAgent 2>/dev/null || true
+      defaults write com.apple.TextInputMenuAgent "NSStatusItem VisibleCC Item-0" -bool false
+      # These draw the menu bar and only pick up changes on restart. macOS reopens them.
+      killall TextInputMenuAgent MenuBarAgent ControlCenter 2>/dev/null || true
       success "Menu bar: Rectangle and keyboard input icons hidden (restart Rectangle if it is open)"
       INSTALLED+=("macos: fewer menu bar icons")
     else
       dry "defaults write com.knollsoft.Rectangle hideMenubarIcon"
       dry "defaults write com.apple.TextInputMenu visible"
+      dry "defaults write com.apple.TextInputMenuAgent NSStatusItem VisibleCC Item-0"
     fi
   fi
 
@@ -212,7 +215,7 @@ module_macos() {
   echo -e "      • Remove Recents → right-click it in the sidebar → Remove from Sidebar"
   echo ""
   echo -e "    ${BOLD}Menu Bar${RESET}"
-  echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off"
+  echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off, then reopen the app"
   echo ""
   echo -e "    ${BOLD}Displays${RESET}"
   echo -e "      • Disable True Tone → Displays → uncheck True Tone"
