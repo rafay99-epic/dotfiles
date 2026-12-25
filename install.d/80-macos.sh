@@ -8,6 +8,56 @@
 # Process restarts (Dock, Finder, SystemUIServer) happen at the end based on
 # which tweaks actually changed.
 
+# Apps pinned to the Dock, left to right. Ones that aren't installed are skipped.
+DOCK_APPS=(
+  "Google Chrome"
+  "T3 Code (Nightly)"
+  "Ghostty"
+  "Visual Studio Code"
+  "Grok Build"
+  "WebStorm"
+  "CLion"
+  "Xcode"
+  "Android Studio"
+  "GitHub Desktop"
+  "Docker"
+  "Bruno"
+  "SQLPilot"
+)
+
+# pin_dock_apps → replaces the Dock's pinned apps with DOCK_APPS.
+# Saves the old Dock settings first, and changes nothing if that fails.
+pin_dock_apps() {
+  local name app backup tiles=()
+  for name in "${DOCK_APPS[@]}"; do
+    app="/Applications/$name.app"
+    if [[ -d "$app" ]]; then
+      tiles+=("<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$app</string><key>_CFURLStringType</key><integer>0</integer></dict></dict><key>tile-type</key><string>file-tile</string></dict>")
+    else
+      warn "Not installed, skipping in Dock: $name"
+    fi
+  done
+  if ((${#tiles[@]} == 0)); then
+    warn "None of the Dock apps are installed, leaving the Dock alone"
+    return 0
+  fi
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "defaults write com.apple.dock persistent-apps (${#tiles[@]} apps)"
+    return 0
+  fi
+
+  backup="$HOME/dock-settings-backup-$(date +%Y%m%d_%H%M%S).plist"
+  if ! defaults export com.apple.dock "$backup"; then
+    error "Could not back up the Dock, leaving it alone"
+    ERRORS+=("macos: Dock apps not pinned, backup failed")
+    return 0
+  fi
+  defaults write com.apple.dock persistent-apps -array "${tiles[@]}"
+  NEEDS_DOCK_RESTART=true
+  success "Dock: pinned ${#tiles[@]} apps (old Dock saved to ${backup/#$HOME/~})"
+  INSTALLED+=("macos: dock apps")
+}
+
 module_macos() {
   heading "macOS Preferences"
 
@@ -22,19 +72,27 @@ module_macos() {
   NEEDS_SYSTEMUI_RESTART=false
 
   # ── Dock ────────────────────────────────────────────────────────────────
-  if prompt "Remove Dock auto-hide delay (instant Dock appear/disappear)?"; then
+  if prompt "Auto-hide the Dock with no delay, a fast animation and no recent apps?"; then
     if [[ "$DRY_RUN" == false ]]; then
+      defaults write com.apple.dock autohide -bool true
       defaults write com.apple.dock autohide-delay -float 0
-      success "Dock auto-hide delay removed"
-      INSTALLED+=("macos: no dock delay")
+      # Slide animation length in seconds (0 = instant)
+      defaults write com.apple.dock autohide-time-modifier -float 0.15
+      defaults write com.apple.dock show-recents -bool false
+      success "Dock: auto-hide on, no delay, fast animation, no recent apps"
+      INSTALLED+=("macos: fast dock auto-hide")
     else
-      dry "defaults write com.apple.dock autohide-delay -float 0"
+      dry "defaults write com.apple.dock autohide/autohide-delay/autohide-time-modifier/show-recents"
     fi
     NEEDS_DOCK_RESTART=true
   fi
 
+  if prompt "Pin dev apps to the Dock (replaces the apps pinned now)?"; then
+    pin_dock_apps
+  fi
+
   # ── Finder ──────────────────────────────────────────────────────────────
-  if prompt "Apply Finder tweaks (path bar, status bar, hidden files, list view, open to home)?"; then
+  if prompt "Apply Finder tweaks (path bar, status bar, hidden files, list view, open to home, no sidebar tags, folders first, extensions, no .DS_Store on external drives)?"; then
     if [[ "$DRY_RUN" == false ]]; then
       defaults write com.apple.finder ShowPathbar -bool true
       defaults write com.apple.finder ShowStatusBar -bool true
@@ -45,10 +103,21 @@ module_macos() {
       # New windows open to home folder (PfHm=home, PfDe=desktop, PfLo=custom path)
       defaults write com.apple.finder NewWindowTarget -string "PfHm"
       defaults write com.apple.finder NewWindowTargetPath -string "file://$HOME/"
-      success "Finder: path bar, status bar, hidden files, full path, list view, home folder"
+      # Hide the Tags section in the sidebar
+      defaults write com.apple.finder ShowRecentTags -bool false
+      defaults write com.apple.finder _FXSortFoldersFirst -bool true
+      # Search the current folder by default (SCcf), not the whole Mac
+      defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
+      defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+      # No .DS_Store files on network or USB drives
+      defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+      defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+      success "Finder: path bar, status bar, hidden files, full path, list view, home folder, no tags, folders first, extensions"
       INSTALLED+=("macos: finder tweaks")
     else
-      dry "defaults write com.apple.finder ShowPathbar/ShowStatusBar/AppleShowAllFiles/FXShowPosixPathInTitle/FXPreferredViewStyle/NewWindowTarget"
+      dry "defaults write com.apple.finder ShowPathbar/ShowStatusBar/AppleShowAllFiles/FXShowPosixPathInTitle/FXPreferredViewStyle/NewWindowTarget/ShowRecentTags/_FXSortFoldersFirst/FXDefaultSearchScope"
+      dry "defaults write NSGlobalDomain AppleShowAllExtensions"
+      dry "defaults write com.apple.desktopservices DSDontWriteNetworkStores/DSDontWriteUSBStores"
     fi
     NEEDS_FINDER_RESTART=true
   fi
@@ -122,7 +191,10 @@ module_macos() {
   # ── Manual tweaks reminder ──────────────────────────────────────────────
   # These settings cannot be scripted via defaults write / pmset — GUI only.
   echo ""
-  echo -e "  ${YELLOW}The following tweaks must be set manually in System Settings:${RESET}"
+  echo -e "  ${YELLOW}The following tweaks must be set manually:${RESET}"
+  echo ""
+  echo -e "    ${BOLD}Finder${RESET}"
+  echo -e "      • Remove Recents → right-click it in the sidebar → Remove from Sidebar"
   echo ""
   echo -e "    ${BOLD}Displays${RESET}"
   echo -e "      • Disable True Tone → Displays → uncheck True Tone"
