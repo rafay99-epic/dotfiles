@@ -171,7 +171,11 @@ fi
 #------------------
 alias cc="claude --dangerously-skip-permissions"
 
-alias cat="bat"
+# Human terminals only. Agent shells (no TTY, or CLAUDECODE set) keep plain
+# cat/ls: no colour codes in tool output, no failures when bat/eza aren't on PATH.
+if [[ -z $CLAUDECODE && -t 1 ]]; then
+  alias cat="bat"
+fi
 
 # ---- Eza (better ls) ---------------------------------------------------------
 # Shared flags live in $EZA_BASE so every alias stays consistent.
@@ -321,22 +325,25 @@ gm() { git commit -m "$1" && git push }
 # ll/la/l when it's sourced — these win by being last.
 # Core listings — `ls` is bound to the long view (same as `ll`).
 # Plain grid is still reachable via `lG`.
-alias ls="eza $EZA_BASE --long --header --git --time-style=relative"
-alias ll="eza $EZA_BASE --long --header --git --time-style=relative"
-alias l="eza $EZA_BASE --oneline"
-alias lG="eza $EZA_BASE"
-alias la="eza $EZA_BASE --long --header --git --time-style=relative --all"
-alias lla="eza $EZA_BASE --long --header --git --time-style=relative --all"
-# Tree views (depth-limited — unbounded trees in node_modules will ruin your day)
-alias lt="eza $EZA_BASE --tree --level=2"
-alias lt3="eza $EZA_BASE --tree --level=3"
-alias lta="eza $EZA_BASE --tree --level=2 --all --git-ignore"
-alias ltd="eza $EZA_BASE --tree --level=2 --only-dirs"
-# Sorted views
-alias lr="eza $EZA_BASE --long --header --git --time-style=relative --sort=modified --reverse"
-alias lS="eza $EZA_BASE --long --header --git --time-style=relative --sort=size --reverse"
-alias lg="eza $EZA_BASE --long --header --git --git-repos --time-style=relative"
-alias ld="eza $EZA_BASE --long --header --only-dirs"
+# Human terminals only (see the cat alias above); agents get plain /bin/ls.
+if [[ -z $CLAUDECODE && -t 1 ]]; then
+  alias ls="eza $EZA_BASE --long --header --git --time-style=relative"
+  alias ll="eza $EZA_BASE --long --header --git --time-style=relative"
+  alias l="eza $EZA_BASE --oneline"
+  alias lG="eza $EZA_BASE"
+  alias la="eza $EZA_BASE --long --header --git --time-style=relative --all"
+  alias lla="eza $EZA_BASE --long --header --git --time-style=relative --all"
+  # Tree views (depth-limited — unbounded trees in node_modules will ruin your day)
+  alias lt="eza $EZA_BASE --tree --level=2"
+  alias lt3="eza $EZA_BASE --tree --level=3"
+  alias lta="eza $EZA_BASE --tree --level=2 --all --git-ignore"
+  alias ltd="eza $EZA_BASE --tree --level=2 --only-dirs"
+  # Sorted views
+  alias lr="eza $EZA_BASE --long --header --git --time-style=relative --sort=modified --reverse"
+  alias lS="eza $EZA_BASE --long --header --git --time-style=relative --sort=size --reverse"
+  alias lg="eza $EZA_BASE --long --header --git --git-repos --time-style=relative"
+  alias ld="eza $EZA_BASE --long --header --only-dirs"
+fi
 
 # kimi-code
 export PATH="$HOME/.kimi-code/bin:$PATH"
@@ -352,8 +359,6 @@ if command -v zoxide >/dev/null 2>&1; then
   eval "$(zoxide init zsh --cmd cd)"
 fi
 
-# Added by git-ai installer on Sat Jun 27 12:41:15 PKT 2026
-export PATH="/Users/prometheus/.git-ai/bin:$PATH"
 
 # cubic
 export PATH="/Users/prometheus/.cubic/bin":$PATH
