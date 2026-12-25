@@ -53,6 +53,9 @@ tap  "rafay99-epic/apps"
 brew "rafay99-epic/apps/fvx"   # per-folder Flutter version (flutter/dart shims)
 brew "rafay99-epic/apps/cvx"   # per-folder Convex account (cd hook in .zshrc)
 
+# ── Window / keyboard ───────────────────────────────────────────────────────
+cask "hammerspoon"    # monitor focus shortcuts (see hammerspoon/init.lua)
+
 # ── Fonts ───────────────────────────────────────────────────────────────────
 cask "font-jetbrains-mono-nerd-font"
 

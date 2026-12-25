@@ -60,6 +60,7 @@ module_symlinks() {
   link "$DOTFILES/fish/config.fish"                   "$HOME/.config/fish/config.fish"
   link "$DOTFILES/fish/completions/bun.fish"          "$HOME/.config/fish/completions/bun.fish"
   link "$DOTFILES/git/.gitconfig"                     "$HOME/.gitconfig"
+  link "$DOTFILES/hammerspoon/init.lua"               "$HOME/.hammerspoon/init.lua"
   # ── Always-on helpers ─────────────────────────────────────────────────────
   # These don't depend on NAS or any optional feature, so they ship to
   # every machine that runs the installer.
@@ -67,12 +68,16 @@ module_symlinks() {
   link "$DOTFILES/bin/killport"                       "$HOME/.local/bin/killport"
   link "$DOTFILES/bin/clean-node-modules"             "$HOME/.local/bin/clean-node-modules"
   link "$DOTFILES/bin/bigfiles"                       "$HOME/.local/bin/bigfiles"
+  link "$DOTFILES/bin/fix-space-hotkeys"              "$HOME/.local/bin/fix-space-hotkeys"
+  link "$DOTFILES/bin/devlease"                       "$HOME/.local/bin/devlease"
   if [[ "$DRY_RUN" == false ]]; then
     chmod +x \
       "$HOME/.local/bin/update" \
       "$HOME/.local/bin/killport" \
       "$HOME/.local/bin/clean-node-modules" \
       "$HOME/.local/bin/bigfiles" \
+      "$HOME/.local/bin/fix-space-hotkeys" \
+      "$HOME/.local/bin/devlease" \
       2>/dev/null || true
   fi
 
