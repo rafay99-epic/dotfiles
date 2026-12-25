@@ -58,6 +58,28 @@ pin_dock_apps() {
   INSTALLED+=("macos: dock apps")
 }
 
+# Every Spotlight category except apps (System.applications).
+SPOTLIGHT_OFF=(
+  Custom.relatedContents System.files System.folders System.iphoneApps System.menuItems
+  com.apple.AppStore com.apple.iBooksX com.apple.calculator com.apple.iCal
+  com.apple.AddressBook com.apple.Dictionary com.apple.games com.apple.mail
+  com.apple.MobileSMS com.apple.Music com.apple.Notes com.apple.mobilephone
+  com.apple.Photos com.apple.podcasts com.apple.reminders com.apple.Safari
+  com.apple.shortcuts com.apple.systempreferences com.apple.tips com.apple.VoiceMemos
+)
+
+# true_tone_off → turns True Tone off through the private CoreBrightness
+# framework, because no `defaults` key exists. Fails if it is still on after.
+true_tone_off() {
+  local state
+  state="$(osascript -l JavaScript -e '
+    ObjC.import("Foundation");
+    $.NSBundle.bundleWithPath("/System/Library/PrivateFrameworks/CoreBrightness.framework").load;
+    const client = $.NSClassFromString("CBTrueToneClient").alloc.init;
+    if (client.enabled) client.setEnabled(false);
+    client.enabled' 2>/dev/null)" && [[ "$state" == false ]]
+}
+
 module_macos() {
   heading "macOS Preferences"
 
@@ -219,6 +241,63 @@ module_macos() {
     NEEDS_SYSTEMUI_RESTART=true
   fi
 
+  # ── Spotlight ───────────────────────────────────────────────────────────
+  if prompt "Make Spotlight search apps only?"; then
+    if [[ "$DRY_RUN" == false ]]; then
+      # Despite its name, this key lists the categories that are turned off.
+      defaults write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
+      defaults write com.apple.Spotlight PasteboardHistoryEnabled -bool false
+      killall Spotlight 2>/dev/null || true
+      success "Spotlight: apps only"
+      INSTALLED+=("macos: spotlight apps only")
+    else
+      dry "defaults write com.apple.Spotlight EnabledPreferenceRules/PasteboardHistoryEnabled"
+    fi
+  fi
+
+  # ── Clipboard history ───────────────────────────────────────────────────
+  if prompt "Set up Maccy to keep the last 999 copied items and open at login?"; then
+    if [[ "$DRY_RUN" == true ]]; then
+      dry "defaults write org.p0deje.Maccy historySize, add Maccy to login items"
+    elif [[ ! -d /Applications/Maccy.app ]]; then
+      warn "Maccy is not installed, run the homebrew module first"
+    else
+      # 999 is the most its own settings window accepts.
+      killall Maccy 2>/dev/null || true
+      defaults write org.p0deje.Maccy historySize -int 999
+      osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}' >/dev/null ||
+        warn "Could not add Maccy to the login items"
+      open -g -a Maccy
+      success "Maccy: 999 items, open it with Shift+Cmd+C"
+      INSTALLED+=("macos: clipboard history")
+    fi
+  fi
+
+  # ── Siri ────────────────────────────────────────────────────────────────
+  if prompt "Turn off Siri?"; then
+    if [[ "$DRY_RUN" == false ]]; then
+      defaults write com.apple.assistant.support "Assistant Enabled" -bool false
+      defaults write com.apple.Siri StatusMenuVisible -bool false
+      defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false
+      success "Siri: off"
+      INSTALLED+=("macos: siri off")
+    else
+      dry "defaults write com.apple.assistant.support/com.apple.Siri"
+    fi
+  fi
+
+  # ── True Tone ───────────────────────────────────────────────────────────
+  if prompt "Turn off True Tone?"; then
+    if [[ "$DRY_RUN" == true ]]; then
+      dry "turn off True Tone"
+    elif true_tone_off; then
+      success "True Tone: off"
+      INSTALLED+=("macos: true tone off")
+    else
+      warn "Could not turn off True Tone, use System Settings → Displays"
+    fi
+  fi
+
   # ── Manual tweaks reminder ──────────────────────────────────────────────
   # These settings cannot be scripted via defaults write / pmset — GUI only.
   echo ""
@@ -230,8 +309,11 @@ module_macos() {
   echo -e "    ${BOLD}Menu Bar${RESET}"
   echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off, then reopen the app"
   echo ""
-  echo -e "    ${BOLD}Displays${RESET}"
-  echo -e "      • Disable True Tone → Displays → uncheck True Tone"
+  echo -e "    ${BOLD}Apple Intelligence${RESET}"
+  echo -e "      • Turn it off → Apple Intelligence & Siri"
+  echo ""
+  echo -e "    ${BOLD}Safari${RESET}"
+  echo -e "      • Turn on the Bitwarden extension → Safari → Settings → Extensions"
   echo ""
   echo -e "    ${BOLD}Keyboard${RESET}"
   echo -e "      • Adjust keyboard brightness in low light → Keyboard → toggle on"

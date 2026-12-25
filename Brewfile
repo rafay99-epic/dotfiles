@@ -105,6 +105,7 @@ cask "rectangle"
 cask "hammerspoon"                  # monitor focus (see hammerspoon/init.lua)
 cask "linearmouse"
 cask "raycast"
+cask "maccy"                       # clipboard history
 cask "shottr"
 cask "vorssaint"
 
