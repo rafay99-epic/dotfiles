@@ -174,7 +174,8 @@ if selected secrets && ! is_done mcp; then
   # shellcheck source=install.d/55-secrets.sh
   source "$DOTFILES/install.d/55-secrets.sh"
   sign_in_mcp_servers
-  mark_done mcp
+  # The server list comes from the secrets part.
+  ! is_done secrets || mark_done mcp
 fi
 
 # =============================================================================
