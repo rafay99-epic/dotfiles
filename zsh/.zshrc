@@ -86,6 +86,8 @@ rbenv() { unfunction rbenv; eval "$(command rbenv init - zsh)"; rbenv "$@"; }
 HISTSIZE=100000
 SAVEHIST=100000
 setopt INC_APPEND_HISTORY     # saved right away, not when the shell closes
+setopt HIST_FCNTL_LOCK        # no lock file: a killed shell leaves one behind,
+                              # and the next ones wait seconds for it
 setopt HIST_IGNORE_ALL_DUPS   # keep only the latest of the same command
 setopt HIST_IGNORE_SPACE      # a space in front keeps a command out of it
 setopt HIST_REDUCE_BLANKS
