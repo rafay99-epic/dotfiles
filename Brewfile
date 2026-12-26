@@ -12,6 +12,10 @@
 #  `trusted: true` is required on third-party taps: Homebrew refuses to load
 #  them on a fresh machine otherwise.
 #
+#  Lines tagged [early] install first, while you are still at the keyboard: the
+#  tools the sign-ins need, and apps that ask for your Mac password. Tag a new
+#  app if its installer is a .pkg or it writes to /usr/local.
+#
 # =============================================================================
 
 # ── Shell ───────────────────────────────────────────────────────────────────
@@ -31,7 +35,7 @@ brew "eza"
 brew "lsd"
 brew "jq"
 brew "ripgrep"
-brew "gh"
+brew "gh"                           # [early] GitHub sign-in
 brew "git-delta"                    # diff pager set in git/.gitconfig
 brew "gitleaks"
 brew "neovim"                       # core.editor in git/.gitconfig
@@ -89,8 +93,8 @@ cask "codex"
 cask "steipete/tap/codexbar", trusted: true
 
 # ── Own apps and CLIs (rafay99-epic/apps) ───────────────────────────────────
-tap  "rafay99-epic/apps", trusted: true
-brew "rafay99-epic/apps/envpilot"
+tap  "rafay99-epic/apps", trusted: true # [early]
+brew "rafay99-epic/apps/envpilot"   # [early] keys and logins
 brew "rafay99-epic/apps/fvx"        # per-folder Flutter version
 brew "rafay99-epic/apps/cvx"        # per-folder Convex account
 cask "rafay99-epic/apps/coppice"
@@ -142,17 +146,17 @@ cask "grok-build-app"               # Cursor's current cask name
 cask "webstorm"
 cask "clion"
 cask "android-studio"
-cask "docker-desktop"
+cask "docker-desktop"               # [early] password
 cask "github"                       # GitHub Desktop
 cask "bruno"
 cask "pgadmin4"
-cask "sf-symbols"
+cask "sf-symbols"                   # [early] password
 
 # ── Everyday apps ───────────────────────────────────────────────────────────
 cask "brave-browser"
 cask "google-chrome"
 cask "whatsapp"
-cask "tailscale-app"
+cask "tailscale-app"                # [early] password
 cask "localsend"
 cask "macpacker"
 cask "obs"

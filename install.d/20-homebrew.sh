@@ -27,7 +27,7 @@ prefetch_cask() {
 
   info "Downloading $cask from a faster mirror..."
   tmp="$(mktemp)"
-  if curl -fsSL --max-time 600 "${url//VERSION/$version}" -o "$tmp" &&
+  if fetch --max-time 600 "${url//VERSION/$version}" -o "$tmp" &&
     [[ "$(shasum -a 256 "$tmp" | cut -d' ' -f1)" == "$sha" ]]; then
     mkdir -p "$(dirname "$file")"
     mv "$tmp" "$file"
@@ -96,14 +96,11 @@ brew_progress() {
   printf '%s' "$clear"
 }
 
-module_homebrew() {
-  # ── Homebrew ──────────────────────────────────────────────────────────────
-  heading "Homebrew"
-
+install_homebrew() {
   if ! command -v brew &>/dev/null; then
     if [[ "$DRY_RUN" == false ]]; then
       info "Installing Homebrew..."
-      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || {
+      /bin/bash -c "$(fetch https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || {
         error "Homebrew installation failed."
         exit 1
       }
@@ -117,11 +114,22 @@ module_homebrew() {
     else
       dry "/bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
     fi
-  else
-    success "Homebrew already installed ($(brew --version | head -1))"
   fi
-
   require_brew
+}
+
+# Brewfile lines tagged [early]: the tools the sign-ins need, and the apps that
+# ask for the Mac password. Installed while the user is still at the keyboard.
+brew_early() {
+  grep -F '[early]' "$DOTFILES/Brewfile" | brew bundle --file=- ||
+    warn "Some of the first packages failed, they are tried again below"
+}
+
+module_homebrew() {
+  # ── Homebrew ──────────────────────────────────────────────────────────────
+  heading "Homebrew"
+  install_homebrew
+  success "Homebrew $(brew --version | sed -n '1s/^Homebrew //p')"
 
   # ── Packages and apps (via Brewfile) ─────────────────────────────────────
   # Declarative install — see ./Brewfile for the full list.
@@ -132,7 +140,7 @@ module_homebrew() {
     prefetch_cask obs \
       "https://github.com/obsproject/obs-studio/releases/download/VERSION/OBS-Studio-VERSION-macOS-Apple.dmg"
     if [[ "$DRY_RUN" == false ]]; then
-      local log="$HOME/Library/Logs/dotfiles-brew.log"
+      local line log="$HOME/Library/Logs/dotfiles-brew.log"
       info "Installing packages and apps (full log: ${log/#$HOME/~})"
       if brew bundle --verbose --file="$DOTFILES/Brewfile" 2>&1 | brew_progress "$DOTFILES/Brewfile" "$log"; then
         success "Brewfile applied"
@@ -140,6 +148,13 @@ module_homebrew() {
       else
         error "brew bundle reported errors"
         ERRORS+=("brew bundle: some entries failed, see ~/Library/Logs/dotfiles-brew.log")
+        # Homebrew takes over apps installed by hand, except when the versions differ.
+        while IFS= read -r line; do
+          ERRORS+=("brew: ${line#→ }")
+        done < <(brew bundle check --verbose --file="$DOTFILES/Brewfile" 2>/dev/null | grep '^→')
+        if grep -q 'is different from the one being installed' "$log"; then
+          ERRORS+=("brew: an app installed by hand has another version. Replace it with: brew install --cask --force <name>")
+        fi
       fi
     else
       dry "brew bundle --file=$DOTFILES/Brewfile"

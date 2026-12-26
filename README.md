@@ -77,13 +77,19 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 ## Fresh Mac
 
-1. Sign in to the App Store, then run the installer and select every module.
+Run the installer and select every module. It needs you at the start and at the end, and runs alone in between.
+
+1. **Start:** it installs Homebrew, then asks for your Mac password, GitHub, EnvPilot and App Store sign-ins. Say yes to "walk away" to skip all later questions.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
-3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature. It asks you to sign in to GitHub, because FacePilot is private.
-4. `secrets` opens EnvPilot sign-in, puts SSH keys, signing keys, AI proxy logins and agent configs back in place, then signs in to your MCP servers.
+3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature.
+4. `secrets` puts SSH keys, signing keys, AI proxy logins and agent configs back in place.
 5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
-6. Install Xcode by hand. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft.
-7. With Xcode in place, run `./install.sh --only=mobile` for Flutter, the Android SDK with two emulators, and the iOS simulator.
+6. `mobile` installs Xcode from the App Store, Flutter, the Android SDK with two emulators, and the iOS simulator.
+7. **End:** Time Machine asks for your NAS password if it has no backup disk, and your MCP servers open their sign-in pages.
+
+Anything that failed is listed in the summary with the command that fixes it.
+
+By hand: ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft. For Time Machine, give your terminal Full Disk Access (System Settings, Privacy & Security).
 
 ## Shell Configs
 

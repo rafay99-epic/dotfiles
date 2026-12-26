@@ -134,8 +134,14 @@ mcp_login_names() {
     "$VAULT_DIR/agents/claude/mcp-servers.json" 2>/dev/null
 }
 
+# Runs last (see install.sh), because every sign-in waits for the user.
 sign_in_mcp_servers() {
   local names name
+  heading "MCP server sign-ins"
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "claude mcp login for each saved server that uses the browser"
+    return 0
+  fi
   names="$(mcp_login_names)"
 
   if ! has_tty; then
@@ -159,23 +165,18 @@ sign_in_mcp_servers() {
   fi
 }
 
-module_secrets() {
-  heading "Keys and logins (EnvPilot)"
-
-  if [[ "$DRY_RUN" == true ]]; then
-    dry "envpilot login, download the project to $VAULT_DIR, copy files into place"
-    return 0
-  fi
+# Signs in to EnvPilot and picks the project. Does nothing when both are done.
+link_envpilot() {
   if ! command -v envpilot &>/dev/null; then
     error "envpilot not found. Run the homebrew module first."
     ERRORS+=("secrets: envpilot missing")
-    return 0
+    return 1
   fi
 
   if ! envpilot whoami &>/dev/null; then
     envpilot login || {
       ERRORS+=("secrets: EnvPilot login failed")
-      return 0
+      return 1
     }
   fi
 
@@ -185,9 +186,19 @@ module_secrets() {
     info "Pick the project that holds your keys, with environment: development"
     (cd "$VAULT_DIR" && envpilot init </dev/tty) || {
       ERRORS+=("secrets: no EnvPilot project linked")
-      return 0
+      return 1
     }
   fi
+}
+
+module_secrets() {
+  heading "Keys and logins (EnvPilot)"
+
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "envpilot login, download the project to $VAULT_DIR, copy files into place"
+    return 0
+  fi
+  link_envpilot || return 0
 
   vault_download || return 0
   vault_place
@@ -204,6 +215,5 @@ module_secrets() {
   if brew list cliproxyapi &>/dev/null; then
     brew services restart cliproxyapi >/dev/null && success "cliproxyapi restarted"
   fi
-  sign_in_mcp_servers
   info "Files without a fixed home (Android keystores, …) are in ${VAULT_DIR/#$HOME/~}"
 }

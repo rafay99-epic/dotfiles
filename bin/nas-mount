@@ -89,7 +89,7 @@ is_mounted() {
   # Match the mountpoint exactly. `mount` prints lines like
   #   //user@host/share on /Volumes/media (smbfs, ...)
   # so a substring search on " on $NAS_MOUNT_MEDIA " is unambiguous.
-  mount | grep -Fq " on ${NAS_MOUNT_MEDIA} "
+  [[ "$(mount)" == *" on ${NAS_MOUNT_MEDIA} "* ]]
 }
 
 # Bail early if the user hasn't opted into NAS. Returning 1 (not 0)

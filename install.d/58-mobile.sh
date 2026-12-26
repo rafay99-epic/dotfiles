@@ -2,7 +2,8 @@
 # =============================================================================
 # install.d/58-mobile.sh — Flutter, Android SDK + emulators, iOS simulator
 # =============================================================================
-# Needs the Brewfile first: fvx, openjdk@17, android-commandlinetools and Xcode.
+# Needs the Brewfile first: fvx, openjdk@17, android-commandlinetools and mas.
+# Xcode comes from the App Store when it is missing.
 # Everything here is safe to re-run; finished parts are skipped.
 #
 # Gradle isn't installed: each project's Gradle wrapper downloads its own version.
@@ -37,8 +38,41 @@ module_mobile() {
   mobile_flutter
   heading "Android SDK and emulators"
   mobile_android
-  heading "iOS simulator"
-  mobile_ios
+  heading "Xcode and iOS simulator"
+  mobile_xcode && mobile_ios
+  return 0
+}
+
+# Installs Xcode if needed and makes it the active developer folder. Fails when
+# there is no usable Xcode at the end.
+mobile_xcode() {
+  if has_xcode; then
+    success "Already installed: Xcode"
+    SKIPPED+=("Xcode")
+    return 0
+  fi
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "install Xcode from the App Store, select it, accept the licence"
+    return 0
+  fi
+  if [[ ! -d "$APPS_DIR/Xcode.app" ]]; then
+    if ! prompt "Install Xcode from the App Store (3 GB or more)?"; then
+      warn "No Xcode, so no iOS simulator"
+      return 1
+    fi
+    MAS_TIMEOUT=7200 install_mas "Xcode" 497799835
+    [[ -d "$APPS_DIR/Xcode.app" ]] || return 1
+  fi
+
+  info "Setting up Xcode..."
+  if sudo xcode-select -s "$APPS_DIR/Xcode.app" && sudo xcodebuild -license accept &&
+    sudo xcodebuild -runFirstLaunch >/dev/null && has_xcode; then
+    success "Xcode is ready"
+  else
+    error "Xcode is installed but could not be set up"
+    ERRORS+=("mobile: open Xcode once, then run ./install.sh --only=mobile")
+    return 1
+  fi
 }
 
 mobile_flutter() {
@@ -127,7 +161,7 @@ mobile_ios() {
     success "iOS simulator"
     INSTALLED+=("iOS simulator")
   else
-    error "Could not download the iOS simulator. Is Xcode installed and selected?"
-    ERRORS+=("mobile: iOS simulator not installed")
+    error "Could not download the iOS simulator"
+    ERRORS+=("mobile: iOS simulator not installed, run: xcodebuild -downloadPlatform iOS")
   fi
 }

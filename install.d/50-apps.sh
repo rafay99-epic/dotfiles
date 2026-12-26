@@ -9,17 +9,15 @@
 # notarized, or it is not installed. To find a team ID:
 #   codesign -dv /Applications/Foo.app 2>&1 | grep TeamIdentifier
 
-APPS_DIR="${APPS_DIR:-/Applications}"
-
 # latest_from_appcast <feed url> → newest .dmg/.zip URL in a Sparkle feed
 latest_from_appcast() {
-  curl -fsSL "$1" | grep -oE 'url="[^"]+\.(dmg|zip)[^"]*"' | head -1 |
+  fetch "$1" | grep -oE 'url="[^"]+\.(dmg|zip)[^"]*"' | head -1 |
     sed -e 's/^url="//' -e 's/"$//' -e 's/&amp;/\&/g'
 }
 
 # latest_from_github <owner/repo> <asset name regex> → newest matching asset URL
 latest_from_github() {
-  curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
+  fetch "https://api.github.com/repos/$1/releases/latest" |
     jq -r --arg re "$2" '[.assets[] | select(.name | test($re))][0].browser_download_url // empty'
 }
 
@@ -61,7 +59,7 @@ download_app() {
   info "Downloading $name..."
   {
     url="$("$@")"
-    [[ -n "$url" ]] && curl -fsSL "$url" -o "$file.part" && mv "$file.part" "$file"
+    [[ -n "$url" ]] && fetch "$url" -o "$file.part" && mv "$file.part" "$file"
   } 2>/dev/null &
   APP_DOWNLOAD_PIDS+=("$!")
 }
@@ -131,7 +129,7 @@ install_facepilot() {
 
   info "Installing FacePilot..."
   dir="$(mktemp -d)"
-  if gh release download -R rafay99-epic/facepilot -p FacePilot.dmg -D "$dir" &&
+  if timeout --foreground 900 gh release download -R rafay99-epic/facepilot -p FacePilot.dmg -D "$dir" &&
     install_app_file FacePilot MGH5K382YN "$dir/FacePilot.dmg"; then
     success "Installed: FacePilot"
     INSTALLED+=("FacePilot")
@@ -140,24 +138,6 @@ install_facepilot() {
     ERRORS+=("FacePilot install failed")
   fi
   rm -rf "$dir"
-}
-
-# install_mas <app name> <App Store id>
-# `mas` waits forever when nobody is signed in to the App Store, so it gets a
-# time limit. Kept out of the Brewfile because there it froze the whole install.
-install_mas() {
-  if [[ -d "$APPS_DIR/$1.app" ]]; then
-    success "Already installed: $1"
-    SKIPPED+=("$1")
-  elif [[ "$DRY_RUN" == true ]]; then
-    dry "mas install $2 ($1)"
-  elif timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
-    success "Installed: $1"
-    INSTALLED+=("$1")
-  else
-    warn "$1 did not install. Sign in to the App Store, then: mas install $2"
-    ERRORS+=("$1: sign in to the App Store, then run: mas install $2")
-  fi
 }
 
 # each_app <download_app|install_app> → runs it for every app in the list
@@ -179,7 +159,8 @@ module_apps() {
   heading "Apps outside Homebrew"
 
   # Started by start_app_downloads, before Homebrew. A failed one is reported below.
-  wait
+  # Only these: a bare `wait` would also wait for keep_sudo, which never ends.
+  ((${#APP_DOWNLOAD_PIDS[@]} == 0)) || wait "${APP_DOWNLOAD_PIDS[@]}"
   APP_DOWNLOAD_PIDS=()
   each_app install_app
   rm -rf "$APP_DOWNLOADS"

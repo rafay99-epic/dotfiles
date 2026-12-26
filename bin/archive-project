@@ -230,7 +230,7 @@ strip_preview_kb() {
 # ── Pre-flight ────────────────────────────────────────────────────────────────
 [[ -d "$CODE_DIR" ]] || { echo "${RED}error:${RESET} $CODE_DIR does not exist" >&2; exit 1; }
 
-if ! /sbin/mount | grep -q " on ${NAS_MOUNT} "; then
+if [[ "$(/sbin/mount)" != *" on ${NAS_MOUNT} "* ]]; then
   echo "${RED}error:${RESET} NAS not mounted at $NAS_MOUNT" >&2
   echo "       open Finder → click '$(basename "$NAS_MOUNT")' in sidebar, or:" >&2
   smb_url="$(dotfiles_smb_url "$NAS_SHARE_MEDIA")"

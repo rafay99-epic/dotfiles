@@ -67,11 +67,12 @@ dotfiles/
 │   ├── 01-menu.sh              # module catalog + arrow-key picker + flag parsing
 │   ├── 05-configure.sh         # first-run + --reconfigure wizard; writes ~/.config/dotfiles/local.env
 │   ├── 10-prereqs.sh           # always-on: macOS check, Xcode CLT, banner
+│   ├── 15-signin.sh            # Mac password and sign-ins, asked up front; not in the picker
 │   ├── 20-homebrew.sh          # Homebrew + Brewfile + Node (nvm) + Bun
 │   ├── 40-shells.sh            # fzf-tab, NvChad
 │   ├── 50-apps.sh              # Apps and CLIs Homebrew doesn't carry (signature-checked downloads)
 │   ├── 55-secrets.sh           # Restores keys and logins from EnvPilot
-│   ├── 58-mobile.sh            # Flutter (fvx), Android SDK + emulators, iOS simulator
+│   ├── 58-mobile.sh            # Xcode, Flutter (fvx), Android SDK + emulators, iOS simulator
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
 │   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   ├── 70-launchd.sh           # Time Machine + NAS auto-mount LaunchAgents
@@ -102,8 +103,15 @@ Every value that's specific to a single user or machine — NAS IP and username,
 - `Brewfile` lists every package and app. To add or drop one, edit that file. There are no Y/N prompts for apps.
 - Third-party taps need `trusted: true`, or Homebrew refuses to load them on a fresh machine.
 - The tiling WM is `anomalyco/tap/spaceman`. Plain `spaceman` is an unrelated app.
+- Lines tagged `[early]` install first, while the user is at the keyboard: the sign-in tools, and casks that need the Mac password (`.pkg` installers, or files in `/usr/local`). `brew` throws away the cached sudo password each time a cask needs it, so `keep_sudo` can't cover them. Tag any new cask like that.
 - Databases are installed but never started at login. Use `brew services run <name>`.
 - Apps Homebrew doesn't carry go in `install.d/50-apps.sh` with their Apple team ID. A download with a different signature is not installed.
+
+### Installer: nobody waits in the middle
+- `install.sh` runs modules in its own order, not the catalog's: sign-ins first, `launchd` and the MCP sign-ins last. A new step that asks for something goes at either end.
+- `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
+- Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
+- With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal, and the wizard saves nothing when there is no terminal.
 
 ### Secrets restore
 - `install.d/55-secrets.sh` downloads an EnvPilot project to `~/.local/share/dotfiles/vault` and copies each file to its home (`vault_dest` holds the mapping).
@@ -198,9 +206,9 @@ For screenshots, still configure your capture tool to save directly to
 ### Script & config quality standards (CI-enforced)
 Any new or modified shell script, plist, or Brewfile must pass these checks **before commit**. The same checks run on every push/PR via `.github/workflows/{shellcheck,plist-validator,brewfile-check}.yml`, and a red CI on `main` is treated as a release blocker.
 
-- **Shell scripts** (`install.sh`, anything in `bin/`):
+- **Shell scripts** (`install.sh`, `install.d/`, anything in `bin/`):
   ```bash
-  shellcheck -x -S style install.sh bin/*
+  shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
   ```
   Must exit 0. `-S style` means warnings and info-level findings also fail — not just errors. Use inline `# shellcheck disable=SCxxxx` **only** with a short comment justifying *why* the lint is wrong (e.g. tilde-as-display-label in `install.sh:930`).
 - **Plists** (`launchd/*.plist`, `nas/*.inetloc`):
@@ -212,7 +220,7 @@ Any new or modified shell script, plist, or Brewfile must pass these checks **be
   ```bash
   brew bundle check --file=Brewfile --verbose
   ```
-  Catches renamed/removed formulae before someone re-runs `install.sh` on a fresh machine and discovers it the hard way.
+  This only shows what is missing on your Mac. CI looks every name up in Homebrew and the VS Code marketplace, which catches renamed/removed formulae before someone re-runs `install.sh` on a fresh machine and discovers it the hard way.
 - **From this point onward** — any script Claude writes for this repo must meet the bar above. Run the relevant check locally and confirm it passes before reporting the task done. Don't silence findings with `# shellcheck disable` to make CI green; either fix the code or justify the disable in the same line's comment.
 - **Release notes:** Commit messages drive `git-cliff` (`cliff.toml`). Push a tag like `v0.2.0` and `.github/workflows/release.yml` runs git-cliff to group commits since the previous tag by Conventional Commits prefix (`feat:` → Features, `fix:` → Fixes, `chore:` → Maintenance, `docs:` → Docs, `refactor:` → Refactor, `ci:` → CI), then publishes a GitHub Release with that body, marked Latest. **No PRs required** — direct commits to `main` are picked up. Cut a release with `git tag v0.2.0 && git push --tags`.
 

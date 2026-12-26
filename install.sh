@@ -31,6 +31,7 @@
 #    install.d/05-configure.sh — first-run + --reconfigure wizard (writes
 #                                ~/.config/dotfiles/local.env)
 #    install.d/10-prereqs.sh — macOS check, Xcode CLT, banner
+#    install.d/15-signin.sh  — Mac password and sign-ins, asked up front
 #    install.d/20-homebrew.sh — Homebrew + Brewfile + Node + Bun
 #    install.d/40-shells.sh  — fzf-tab and other shell plugins
 #    install.d/50-apps.sh    — Apps and CLIs that Homebrew doesn't carry
@@ -75,6 +76,15 @@ SELECTION_MODE="menu"
 source "$DOTFILES/install.d/00-lib.sh"
 # shellcheck source=install.d/01-menu.sh
 source "$DOTFILES/install.d/01-menu.sh"
+
+# ── Environment ──────────────────────────────────────────────────────────────
+# Tools installed during this run land here, and a fresh Mac has none of these
+# on PATH until the dotfiles are linked and a new terminal is opened.
+export PATH="$PATH:/opt/homebrew/bin:/opt/homebrew/sbin:$HOME/.local/bin:$HOME/.bun/bin"
+
+# With `curl … | bash`, stdin is the rest of that script. Read from the terminal
+# instead, or the script's own lines become the answers to our questions.
+if [[ ! -t 0 ]] && has_tty; then exec </dev/tty; fi
 
 # ── Argument parsing ──────────────────────────────────────────────────────────
 print_help() {
@@ -159,8 +169,24 @@ esac
 # =============================================================================
 # Run modules in order — each gated on should_run
 # =============================================================================
-# Differs from the catalog order in 01-menu.sh: packages come first, because
-# apps needs jq, gh and npm, and secrets needs envpilot.
+# Differs from the catalog order in 01-menu.sh:
+#   - sign-ins come first, so the long middle part needs nobody at the keyboard
+#   - packages come before everything that uses them (jq, gh, npm, envpilot)
+#   - mobile waits on the App Store, so the dotfiles are linked before it
+#   - launchd and the MCP sign-ins can ask for something, so they come last
+
+if should_run homebrew; then
+  # shellcheck source=install.d/20-homebrew.sh
+  source "$DOTFILES/install.d/20-homebrew.sh"
+fi
+if should_run secrets; then
+  # shellcheck source=install.d/55-secrets.sh
+  source "$DOTFILES/install.d/55-secrets.sh"
+fi
+
+# shellcheck source=install.d/15-signin.sh
+source "$DOTFILES/install.d/15-signin.sh"
+module_signin
 
 # App downloads run in the background while Homebrew works.
 if should_run apps; then
@@ -170,8 +196,6 @@ if should_run apps; then
 fi
 
 if should_run homebrew; then
-  # shellcheck source=install.d/20-homebrew.sh
-  source "$DOTFILES/install.d/20-homebrew.sh"
   module_homebrew
 fi
 
@@ -180,9 +204,25 @@ if should_run apps; then
 fi
 
 if should_run secrets; then
-  # shellcheck source=install.d/55-secrets.sh
-  source "$DOTFILES/install.d/55-secrets.sh"
   module_secrets
+fi
+
+if should_run symlinks; then
+  # shellcheck source=install.d/60-symlinks.sh
+  source "$DOTFILES/install.d/60-symlinks.sh"
+  module_symlinks
+fi
+
+if should_run shells; then
+  # shellcheck source=install.d/40-shells.sh
+  source "$DOTFILES/install.d/40-shells.sh"
+  module_shells
+fi
+
+if should_run agents; then
+  # shellcheck source=install.d/65-agents.sh
+  source "$DOTFILES/install.d/65-agents.sh"
+  module_agents
 fi
 
 if should_run mobile; then
@@ -197,28 +237,14 @@ if should_run macos; then
   module_macos
 fi
 
-if should_run symlinks; then
-  # shellcheck source=install.d/60-symlinks.sh
-  source "$DOTFILES/install.d/60-symlinks.sh"
-  module_symlinks
-fi
-
 if should_run launchd; then
   # shellcheck source=install.d/70-launchd.sh
   source "$DOTFILES/install.d/70-launchd.sh"
   module_launchd
 fi
 
-if should_run shells; then
-  # shellcheck source=install.d/40-shells.sh
-  source "$DOTFILES/install.d/40-shells.sh"
-  module_shells
-fi
-
-if should_run agents; then
-  # shellcheck source=install.d/65-agents.sh
-  source "$DOTFILES/install.d/65-agents.sh"
-  module_agents
+if should_run secrets; then
+  sign_in_mcp_servers
 fi
 
 # =============================================================================

@@ -103,6 +103,14 @@ module_configure() {
     return 0
   fi
 
+  # Without a terminal the questions would get empty answers, and saving those
+  # would skip the wizard on every later run.
+  if ! has_tty; then
+    warn "No terminal to ask in: using defaults, nothing saved. Run ./install.sh again to answer the questions."
+    source "$DOTFILES/bin/lib/dotfiles-config.sh"
+    return 0
+  fi
+
   heading "Configure your dotfiles"
   echo
 
