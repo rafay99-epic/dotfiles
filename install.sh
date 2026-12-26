@@ -49,8 +49,9 @@ source "$DOTFILES/install.d/01-modules.sh"
 export PATH="$PATH:/opt/homebrew/bin:/opt/homebrew/sbin:$HOME/.local/bin:$HOME/.bun/bin"
 
 # With `curl … | bash`, stdin is the rest of that script. Read from the terminal
-# instead, or the script's own lines become the answers to our questions.
-if [[ ! -t 0 ]] && has_tty; then exec </dev/tty; fi
+# instead, or the script's own lines become the answers to our questions. By its
+# real name (/dev/ttys001): Claude Code crashes when its stdin is /dev/tty.
+if [[ ! -t 0 ]] && has_tty; then exec <"/dev/$(ps -o tty= -p $$ | tr -d ' ')"; fi
 
 # ── Argument parsing ──────────────────────────────────────────────────────────
 print_help() {

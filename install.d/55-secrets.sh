@@ -169,7 +169,7 @@ sign_in_mcp_servers() {
   if [[ -n "$names" ]] && command -v claude &>/dev/null &&
     prompt "Sign in to these MCP servers now: ${names//$'\n'/, }?"; then
     for name in $names; do
-      claude mcp login "$name" </dev/tty || warn "$name: not signed in. Later: claude mcp login $name"
+      claude mcp login "$name" || warn "$name: not signed in. Later: claude mcp login $name"
     done
   fi
 
@@ -177,7 +177,7 @@ sign_in_mcp_servers() {
   if ! security find-generic-password -s envpilot-mcp-api-key -a "$USER" &>/dev/null &&
     prompt "Add an EnvPilot API key for OpenCode? (create one in the EnvPilot dashboard first)"; then
     # A bare -w makes `security` ask for the key, so it never shows up in `ps`.
-    security add-generic-password -s envpilot-mcp-api-key -a "$USER" -w </dev/tty ||
+    security add-generic-password -s envpilot-mcp-api-key -a "$USER" -w ||
       warn "EnvPilot API key not saved"
   fi
 }
@@ -201,7 +201,7 @@ link_envpilot() {
   chmod 700 "$VAULT_DIR"
   if [[ ! -f "$VAULT_DIR/.envpilot" ]]; then
     info "Pick the project that holds your keys, with environment: development"
-    (cd "$VAULT_DIR" && envpilot init </dev/tty) || {
+    (cd "$VAULT_DIR" && envpilot init) || {
       ERRORS+=("secrets: no EnvPilot project linked")
       return 1
     }

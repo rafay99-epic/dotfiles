@@ -122,7 +122,7 @@ ensure_gh() {
   gh auth status &>/dev/null && return 0
   has_tty || return 1
   info "Sign in to GitHub (needed for your private repos)"
-  gh auth login --hostname github.com --git-protocol https --web </dev/tty
+  gh auth login --hostname github.com --git-protocol https --web
 }
 
 # keep_sudo → asks for the Mac password if needed, then refreshes it in the

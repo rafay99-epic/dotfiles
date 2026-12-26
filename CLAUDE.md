@@ -96,7 +96,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins).
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
-- With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal, and the wizard saves nothing when there is no terminal.
+- With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal by its real name (`/dev/ttys001`), because Bun programs such as `claude` crash on `/dev/tty`. Don't redirect commands from `/dev/tty`. Also, the wizard saves nothing when there is no terminal.
 - Three-finger swipe up needs three-finger drag off. macOS can't do both.
 - Apple Intelligence is turned off by a profile, because macOS 27 has no `defaults` key for it. Don't add `allowAssistant` to it: that can break Spotlight.
 
