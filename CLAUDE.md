@@ -65,6 +65,8 @@ dotfiles/
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
 │   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   └── 80-macos.sh             # Mac name, firewall, trackpad, Dock, Finder, …
+├── macos/
+│   └── no-apple-intelligence.mobileconfig  # profile the user approves; 80-macos.sh opens it
 ├── man/
 │   └── install.1               # real groff man page with framed ASCII logo (--man flag)
 └── CLAUDE.md                   # this file
@@ -96,6 +98,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
 - With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal, and the wizard saves nothing when there is no terminal.
 - Three-finger swipe up needs three-finger drag off. macOS can't do both.
+- Apple Intelligence is turned off by a profile, because macOS 27 has no `defaults` key for it. Don't add `allowAssistant` to it: that can break Spotlight.
 
 ### Secrets restore
 - `install.d/55-secrets.sh` downloads an EnvPilot project to `~/.local/share/dotfiles/vault` and copies each file to its home (`vault_dest` holds the mapping).

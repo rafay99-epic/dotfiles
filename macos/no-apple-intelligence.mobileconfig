@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Turns off Apple Intelligence. install.d/80-macos.sh opens it, and you approve it
+  in System Settings: macOS does not let a script install a profile.
+
+  The allow… keys are in Apple's com.apple.applicationaccess reference. Siri is not
+  blocked here (allowAssistant), because on macOS 27 that can break Spotlight, whose
+  window belongs to Siri. 80-macos.sh turns Siri off with `defaults` instead.
+-->
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>com.prometheus.no-apple-intelligence</string>
+	<key>PayloadUUID</key>
+	<string>1A5DEC61-68E2-5347-B687-4D21A59EBD46</string>
+	<key>PayloadDisplayName</key>
+	<string>No Apple Intelligence</string>
+	<key>PayloadDescription</key>
+	<string>Turns off Writing Tools, Genmoji, Image Playground, ChatGPT, and the summaries in Mail, Messages, Safari, Notes and notifications. Remove this profile to turn them back on.</string>
+	<key>PayloadOrganization</key>
+	<string>Prometheus Dotfiles</string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.applicationaccess</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.prometheus.no-apple-intelligence.restrictions</string>
+			<key>PayloadUUID</key>
+			<string>85436944-EBF5-5215-8324-13D2697F5E8C</string>
+			<key>PayloadDisplayName</key>
+			<string>Apple Intelligence features</string>
+			<key>allowWritingTools</key>
+			<false/>
+			<key>allowGenmoji</key>
+			<false/>
+			<key>allowImagePlayground</key>
+			<false/>
+			<key>allowMailSummary</key>
+			<false/>
+			<key>allowMailSmartReplies</key>
+			<false/>
+			<key>allowSafariSummary</key>
+			<false/>
+			<key>allowNotesTranscriptionSummary</key>
+			<false/>
+			<key>allowExternalIntelligenceIntegrations</key>
+			<false/>
+			<key>allowExternalIntelligenceIntegrationsSignIn</key>
+			<false/>
+			<key>allowAppleIntelligenceReport</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.ManagedClient.preferences</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.prometheus.no-apple-intelligence.preferences.group.com.apple.mail</string>
+			<key>PayloadUUID</key>
+			<string>C16398A6-E5E8-55E9-8791-0F296D11EED4</string>
+			<key>PayloadDisplayName</key>
+			<string>Settings: group.com.apple.mail</string>
+			<key>PayloadContent</key>
+			<dict>
+				<key>group.com.apple.mail</key>
+				<dict>
+					<key>Forced</key>
+					<array>
+						<dict>
+							<key>mcx_preference_settings</key>
+							<dict>
+								<key>DisableAutomaticMessageSummarization</key>
+								<true/>
+								<key>PersonalizedSmartReplies</key>
+								<false/>
+							</dict>
+						</dict>
+					</array>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.ManagedClient.preferences</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.prometheus.no-apple-intelligence.preferences.group.com.apple.usernoted</string>
+			<key>PayloadUUID</key>
+			<string>668927F9-5022-51EC-9E2B-467734A39947</string>
+			<key>PayloadDisplayName</key>
+			<string>Settings: group.com.apple.usernoted</string>
+			<key>PayloadContent</key>
+			<dict>
+				<key>group.com.apple.usernoted</key>
+				<dict>
+					<key>Forced</key>
+					<array>
+						<dict>
+							<key>mcx_preference_settings</key>
+							<dict>
+								<key>summarize_previews</key>
+								<false/>
+							</dict>
+						</dict>
+					</array>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.ManagedClient.preferences</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.prometheus.no-apple-intelligence.preferences.com.apple.MobileSMS</string>
+			<key>PayloadUUID</key>
+			<string>E661FDB7-363B-52F7-8AC2-630E10ABFA6E</string>
+			<key>PayloadDisplayName</key>
+			<string>Settings: com.apple.MobileSMS</string>
+			<key>PayloadContent</key>
+			<dict>
+				<key>com.apple.MobileSMS</key>
+				<dict>
+					<key>Forced</key>
+					<array>
+						<dict>
+							<key>mcx_preference_settings</key>
+							<dict>
+								<key>messageSummarizationEnabled</key>
+								<false/>
+							</dict>
+						</dict>
+					</array>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.ManagedClient.preferences</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.prometheus.no-apple-intelligence.preferences.GlobalPreferences</string>
+			<key>PayloadUUID</key>
+			<string>CD4CC29E-B5AC-51D6-8C12-E8585B25D62E</string>
+			<key>PayloadDisplayName</key>
+			<string>Settings: GlobalPreferences</string>
+			<key>PayloadContent</key>
+			<dict>
+				<key>.GlobalPreferences</key>
+				<dict>
+					<key>Forced</key>
+					<array>
+						<dict>
+							<key>mcx_preference_settings</key>
+							<dict>
+								<key>NSAutomaticInlinePredictionEnabled</key>
+								<false/>
+							</dict>
+						</dict>
+					</array>
+				</dict>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

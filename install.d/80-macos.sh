@@ -99,8 +99,10 @@ firewall_on() {
   fi
 }
 
-# Tap to click, and three fingers up for Mission Control. macOS can't use three
-# fingers for both dragging and swiping, so three-finger drag is off.
+# Tap to click, three fingers up for Mission Control, four fingers down for the
+# windows of the current app. The settings are per finger count, not per
+# direction, so three down and four up work too. macOS can't use three fingers
+# for both dragging and swiping, so three-finger drag is off.
 set_trackpad() {
   local domain
   # The built-in trackpad, then a Bluetooth one.
@@ -108,16 +110,34 @@ set_trackpad() {
     defaults write "$domain" Clicking -bool true
     defaults write "$domain" TrackpadThreeFingerDrag -bool false
     defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 2
+    defaults write "$domain" TrackpadFourFingerVertSwipeGesture -int 2
   done
   defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
   defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
   defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerDragGesture -bool false
   defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerVertSwipeGesture -int 2
+  defaults -currentHost write NSGlobalDomain com.apple.trackpad.fourFingerVertSwipeGesture -int 2
   defaults write com.apple.dock showMissionControlGestureEnabled -bool true
+  defaults write com.apple.dock showAppExposeGestureEnabled -bool true
   # Pointer and scroll speed
   defaults write NSGlobalDomain com.apple.trackpad.scaling -float 2.5
   defaults write NSGlobalDomain com.apple.trackpad.scrolling -float 0.4412
-  success "Trackpad: tap to click, three fingers up for Mission Control, faster pointer"
+  success "Trackpad: tap to click, three fingers up for Mission Control, four down for app windows, faster pointer"
+}
+
+# apple_intelligence_off → opens the profile that turns Apple Intelligence off.
+# macOS only installs a profile when the user approves it in System Settings.
+apple_intelligence_off() {
+  local managed
+  for managed in "/Library/Managed Preferences" "/Library/Managed Preferences/$USER"; do
+    if [[ "$(plutil -extract allowWritingTools raw "$managed/com.apple.applicationaccess.plist" 2>/dev/null)" == false ]]; then
+      success "Apple Intelligence: off"
+      return 0
+    fi
+  done
+  open "$DOTFILES/macos/no-apple-intelligence.mobileconfig" &&
+    open "x-apple.systempreferences:com.apple.Profiles-Settings.extension"
+  warn "Apple Intelligence: approve \"No Apple Intelligence\" in System Settings to turn it off"
 }
 
 module_macos() {
@@ -125,7 +145,7 @@ module_macos() {
   if [[ "$DRY_RUN" == true ]]; then
     dry "name this Mac \"$COMPUTER_NAME\" and turn on the firewall"
     dry "set up the trackpad, Dock, Finder, menu bar, Spotlight, Maccy, screenshots and windows"
-    dry "turn on dark mode, turn off Siri and True Tone"
+    dry "turn on dark mode, turn off Siri, True Tone and Apple Intelligence"
     return 0
   fi
 
@@ -237,6 +257,7 @@ module_macos() {
   for process in Dock Finder SystemUIServer TextInputMenuAgent MenuBarAgent ControlCenter WindowManager "Siri AI" Spotlight; do
     killall "$process" 2>/dev/null || true
   done
+  apple_intelligence_off
   INSTALLED+=("macOS preferences")
 
   # ── Manual tweaks reminder ──────────────────────────────────────────────
@@ -251,7 +272,7 @@ module_macos() {
   echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off, then reopen the app"
   echo ""
   echo -e "    ${BOLD}Apple Intelligence${RESET}"
-  echo -e "      • Turn it off → Apple Intelligence & Siri"
+  echo -e "      • Approve the \"No Apple Intelligence\" profile → General → Device Management"
   echo ""
   echo -e "    ${BOLD}Safari${RESET}"
   echo -e "      • Turn on the Bitwarden extension → Safari → Settings → Extensions"

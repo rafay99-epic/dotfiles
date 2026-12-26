@@ -83,7 +83,7 @@ Run `./install.sh`. It needs you for the first few minutes and at the end, and r
 4. `secrets` puts SSH keys, signing keys, AI proxy logins and agent configs back in place.
 5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
 6. `mobile` installs Xcode from the App Store, Flutter, the Android SDK with two emulators, and the iOS simulator.
-7. `macos` names the Mac, turns on the firewall, and sets up the trackpad, Dock, Finder, menu bar and more.
+7. `macos` names the Mac, turns on the firewall, sets up the trackpad, Dock, Finder, menu bar and more, and opens the profile that turns off Apple Intelligence. Approve it in System Settings.
 8. **You:** your MCP servers open their sign-in pages.
 
 Anything that failed is listed in the summary with the command that fixes it. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
