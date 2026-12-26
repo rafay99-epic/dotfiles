@@ -20,7 +20,7 @@ The script will:
 
 1. Clone this repo into `~/dotfiles`
 2. Ask four things: your code folder, git name, git email and a name for this Mac
-3. Ask for your Mac password and sign-ins (GitHub, EnvPilot, App Store)
+3. Check that your Apple account is signed in, then ask for GitHub, EnvPilot and your Mac password
 4. Install and set up everything by itself, then open the MCP sign-in pages at the end
 
 After it finishes, open a new terminal tab and log out / back in.
@@ -77,7 +77,7 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between.
 
-1. **You:** the four questions, GitHub, EnvPilot and App Store sign-ins, then your Mac password for the apps that need it. Ctrl+C skips a sign-in.
+1. **You:** the four questions, GitHub and EnvPilot sign-ins, then your Mac password. If your Apple account is not signed in, the installer opens the App Store and stops. Sign in and run it again.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
 3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature.
 4. `secrets` puts SSH keys, signing keys, AI proxy logins and agent configs back in place.
@@ -86,7 +86,7 @@ Run `./install.sh`. It needs you for the first few minutes and at the end, and r
 7. `macos` names the Mac, turns on the firewall, sets up the trackpad, Dock, Finder, menu bar and more, and opens the profile that turns off Apple Intelligence. Approve it in System Settings.
 8. **You:** your MCP servers open their sign-in pages.
 
-Anything that failed is listed in the summary with the command that fixes it. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
+Anything that failed is listed in the summary with the command that fixes it. Run `./install.sh` again and it continues with the parts that are not done. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
 
 ## Shell Configs
 

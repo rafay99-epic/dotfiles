@@ -166,20 +166,19 @@ module_homebrew() {
   fi
 
   # Node.js via nvm (LTS)
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-  NVM_BREW_PREFIX="$(brew --prefix nvm 2>/dev/null || true)"
-  if [[ -n "$NVM_BREW_PREFIX" && -s "${NVM_BREW_PREFIX}/nvm.sh" ]]; then
-    # shellcheck disable=SC1091
-    source "${NVM_BREW_PREFIX}/nvm.sh"
-  fi
+  load_nvm
   if command -v nvm &>/dev/null; then
     if nvm ls --no-colors 2>/dev/null | grep -q "lts"; then
       success "Already installed: Node.js (LTS via nvm)"
       SKIPPED+=("node-lts")
     elif [[ "$DRY_RUN" == false ]]; then
       info "Installing Node.js LTS via nvm..."
-      nvm install --lts || warn "Could not install Node.js LTS via nvm"
-      INSTALLED+=("node-lts")
+      if nvm install --lts; then
+        INSTALLED+=("node-lts")
+      else
+        error "Could not install Node.js LTS via nvm"
+        ERRORS+=("Node.js not installed, run: nvm install --lts")
+      fi
     else
       dry "nvm install --lts"
     fi

@@ -47,7 +47,9 @@ install.sh \- modular installer for Prometheus Dotfiles
 sets up a whole Mac in one run. It asks its questions and sign-ins first, then
 installs everything without stopping, and opens the MCP sign-in pages at the end.
 .PP
-Re-running it is safe: finished parts are skipped, and logins already on the
+It stops if no Apple account is signed in. Run it again after signing in, or
+after anything failed: it continues with the parts that are not done. Finished
+parts are skipped, and logins already on the
 Mac are kept.
 
 .SH OPTIONS

@@ -12,7 +12,8 @@ module_shells() {
   if [[ ! -d "$FZF_TAB_DIR" ]]; then
     if [[ "$DRY_RUN" == false ]]; then
       mkdir -p "$HOME/.local/share/zsh"
-      git clone --depth=1 https://github.com/Aloxaf/fzf-tab "$FZF_TAB_DIR" 2>/dev/null || true
+      git clone --depth=1 https://github.com/Aloxaf/fzf-tab "$FZF_TAB_DIR" 2>/dev/null ||
+        ERRORS+=("fzf-tab clone failed")
     else
       dry "git clone --depth=1 https://github.com/Aloxaf/fzf-tab $FZF_TAB_DIR"
     fi

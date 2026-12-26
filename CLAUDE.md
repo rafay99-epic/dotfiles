@@ -96,9 +96,11 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 ### One installer flow, nobody waits in the middle
 - `./install.sh` does everything. There is no menu and there are no per-setting questions. `--only=a,b` is for repairing one part. Don't add modes back.
 - Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins). It ends by setting `SIGN_INS_DONE`, and from then on a skipped sign-in is reported, never asked again.
+- No Apple account signed in: `module_signin` says so, opens the App Store and exits before installing anything. Signing in is the user's job, so never wait for it. `apple_signed_in` looks for traces of a sign-in, because macOS has no command for it.
+- Restart points (`01-modules.sh`): a module that adds nothing to `ERRORS` is marked done, and the next run skips it. So a module must add to `ERRORS` whenever something is missing, not only `warn`. New commits, local edits, new answers or `--reconfigure` start over, and `--only` ignores them.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
-- `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out (nobody signed in), the later ones are skipped, or Xcode would wait two hours.
+- `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out, the later ones are skipped, or Xcode would wait two hours.
 - With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal by its real name (`/dev/ttys001`), because Bun programs such as `claude` crash on `/dev/tty`. Don't redirect commands from `/dev/tty`. Also, the wizard saves nothing when there is no terminal.
 - Three-finger swipe up needs three-finger drag off. macOS can't do both.
 - Apple Intelligence is turned off by a profile, because macOS 27 has no `defaults` key for it. Don't add `allowAssistant` to it: that can break Spotlight.

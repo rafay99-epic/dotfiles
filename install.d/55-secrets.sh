@@ -188,7 +188,6 @@ sign_in_mcp_servers() {
 link_envpilot() {
   if ! command -v envpilot &>/dev/null; then
     error "envpilot not found. Run the homebrew module first."
-    ERRORS+=("secrets: envpilot missing")
     return 1
   fi
 
@@ -196,26 +195,18 @@ link_envpilot() {
   if [[ "${SIGN_INS_DONE:-false}" == true ]] &&
     { [[ ! -f "$VAULT_DIR/.envpilot" ]] || ! envpilot whoami &>/dev/null; }; then
     warn "Skipped: EnvPilot was not signed in at the start"
-    [[ "${ERRORS[*]-}" == *"secrets: "* ]] ||
-      ERRORS+=("secrets: not restored. Sign in with: ./install.sh --only=secrets")
     return 1
   fi
 
   if ! envpilot whoami &>/dev/null; then
-    envpilot login || {
-      ERRORS+=("secrets: EnvPilot login failed")
-      return 1
-    }
+    envpilot login || return 1
   fi
 
   (umask 077 && mkdir -p "$VAULT_DIR")
   chmod 700 "$VAULT_DIR"
   if [[ ! -f "$VAULT_DIR/.envpilot" ]]; then
     info "Pick the project that holds your keys, with environment: development"
-    (cd "$VAULT_DIR" && envpilot init) || {
-      ERRORS+=("secrets: no EnvPilot project linked")
-      return 1
-    }
+    (cd "$VAULT_DIR" && envpilot init) || return 1
   fi
 }
 
@@ -226,7 +217,10 @@ module_secrets() {
     dry "envpilot login, download the project to $VAULT_DIR, copy files into place"
     return 0
   fi
-  link_envpilot || return 0
+  link_envpilot || {
+    ERRORS+=("secrets: keys and logins not restored, EnvPilot is not signed in")
+    return 0
+  }
 
   vault_download || return 0
   vault_place

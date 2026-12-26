@@ -11,6 +11,7 @@
 #   - link <src> <dst>              → idempotent symlink with backup
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
 #   - reset_tty                     → repairs the terminal after a sign-in
+#   - apple_signed_in               → true when an Apple account is signed in
 #   - keep_sudo                     → asks for the Mac password once and keeps it fresh
 #   - has_xcode                     → true when full Xcode is installed and selected
 #   - fetch <curl args...>          → curl that gives up on a stalled download
@@ -155,6 +156,23 @@ keep_sudo() {
   disown "$SUDO_KEEPER"
 }
 
+# apple_signed_in → there is no command for this, so look for what a sign-in
+# leaves behind: the account linked to the user, or the store account's id.
+apple_signed_in() {
+  [[ "$(dscl . -read "/Users/$USER" RecordName 2>/dev/null)" == *com.apple.idms* ||
+    "$(defaults read com.apple.itunescloudd 2>/dev/null)" == *dsid* ]]
+}
+
+# load_nvm → puts nvm, and the Node it installed, on PATH
+load_nvm() {
+  local prefix
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  prefix="$(brew --prefix nvm 2>/dev/null || true)"
+  # shellcheck disable=SC1091 # installed by Homebrew, not part of this repo
+  [[ -n "$prefix" && -s "$prefix/nvm.sh" ]] && source "$prefix/nvm.sh"
+  return 0
+}
+
 # has_xcode → full Xcode, not just the Command Line Tools
 has_xcode() { xcodebuild -version &>/dev/null; }
 
@@ -166,21 +184,22 @@ fetch() {
 }
 
 # install_mas <app name> <App Store id>
-# `mas` waits forever when nobody is signed in to the App Store, so it gets a
-# time limit, and later apps are skipped once one ran out of time. Kept out of
-# the Brewfile because there it froze the whole install.
+# `mas` waits forever when nobody is signed in to the App Store, so it only runs
+# when somebody is, with a time limit in case the App Store asks for something.
+# Later apps are skipped once one ran out of time. Kept out of the Brewfile
+# because there it froze the whole install.
 install_mas() {
   if [[ -d "$APPS_DIR/$1.app" ]]; then
     success "Already installed: $1"
     SKIPPED+=("$1")
   elif [[ "$DRY_RUN" == true ]]; then
     dry "mas install $2 ($1)"
-  elif [[ "${APP_STORE_OUT:-false}" == false ]] &&
+  elif [[ "${APP_STORE_OUT:-false}" == false ]] && apple_signed_in &&
     timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
     success "Installed: $1"
     INSTALLED+=("$1")
   else
-    # Timed out: nobody is signed in, so don't wait again for the next app.
+    # Timed out: don't wait again for the next app.
     (($? != 124)) || APP_STORE_OUT=true
     # mas runs itself again with sudo. That copy outlives the time limit and
     # keeps the terminal in raw mode.
@@ -366,6 +385,7 @@ npm_install() {
 
   if ! command -v npm &>/dev/null; then
     warn "npm not found — cannot install $name. Install Node.js first, then run: npm install -g $package"
+    ERRORS+=("$name not installed: npm not found")
     return 1
   fi
 

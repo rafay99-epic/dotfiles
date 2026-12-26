@@ -16,7 +16,7 @@
 #  Remote one-liner (clones the repo, then runs this script):
 #    curl -fsSL https://dotfiles.rafay99.com/install.sh | bash
 #
-#  Safe to re-run: finished parts are skipped.
+#  Safe to re-run: it continues with the parts that are not done.
 #
 #  Each install.d/<NN-name>.sh defines one function, module_<name>().
 #
@@ -95,6 +95,7 @@ module_prereqs
 # shellcheck source=install.d/05-configure.sh
 source "$DOTFILES/install.d/05-configure.sh"
 module_configure
+start_progress
 
 # =============================================================================
 # Run modules in order
@@ -117,6 +118,9 @@ fi
 source "$DOTFILES/install.d/15-signin.sh"
 module_signin
 
+# npm is needed below, also when the homebrew part was done by an earlier run.
+[[ "$DRY_RUN" == true ]] || load_nvm
+
 # App downloads run in the background while Homebrew works.
 if should_run apps; then
   # shellcheck source=install.d/50-apps.sh
@@ -125,49 +129,52 @@ if should_run apps; then
 fi
 
 if should_run homebrew; then
-  module_homebrew
+  run_module homebrew
 fi
 
 if should_run apps; then
-  module_apps
+  run_module apps
 fi
 
 if should_run secrets; then
-  module_secrets
+  run_module secrets
 fi
 
 if should_run symlinks; then
   # shellcheck source=install.d/60-symlinks.sh
   source "$DOTFILES/install.d/60-symlinks.sh"
-  module_symlinks
+  run_module symlinks
 fi
 
 if should_run shells; then
   # shellcheck source=install.d/40-shells.sh
   source "$DOTFILES/install.d/40-shells.sh"
-  module_shells
+  run_module shells
 fi
 
 if should_run agents; then
   # shellcheck source=install.d/65-agents.sh
   source "$DOTFILES/install.d/65-agents.sh"
-  module_agents
+  run_module agents
 fi
 
 if should_run mobile; then
   # shellcheck source=install.d/58-mobile.sh
   source "$DOTFILES/install.d/58-mobile.sh"
-  module_mobile
+  run_module mobile
 fi
 
 if should_run macos; then
   # shellcheck source=install.d/80-macos.sh
   source "$DOTFILES/install.d/80-macos.sh"
-  module_macos
+  run_module macos
 fi
 
-if should_run secrets; then
+if selected secrets && ! is_done mcp; then
+  # shellcheck source=install.d/55-secrets.sh
+  source "$DOTFILES/install.d/55-secrets.sh"
   sign_in_mcp_servers
+  mark_done mcp
 fi
 
 # =============================================================================
@@ -198,9 +205,13 @@ if [[ ${#ERRORS[@]} -gt 0 ]]; then
   echo -e "  ${RED}Errors (${#ERRORS[@]}) — action required${RESET}"
   for item in "${ERRORS[@]}"; do echo "    • $item"; done
   echo ""
-  echo -e "${RED}${BOLD}Setup completed with errors. Fix the above and re-run.${RESET}"
+  echo -e "${RED}${BOLD}Setup is not finished. Fix the above, then run this again: ${DOTFILES/#$HOME/$TILDE}/install.sh${RESET}"
+  echo "It skips the parts that are done."
   exit 1
 fi
+
+# Everything worked, so the next run starts from the beginning.
+[[ "$RESUME" == false ]] || rm -f "$PROGRESS_FILE"
 
 echo ""
 echo -e "${GREEN}${BOLD}╭──────────────────────────────────────────────╮${RESET}"
