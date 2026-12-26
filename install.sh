@@ -82,6 +82,9 @@ for arg in "$@"; do
   esac
 done
 
+# Keep the Mac awake until this script ends, or it sleeps while nobody is there.
+[[ "$DRY_RUN" == true ]] || caffeinate -is -w $$ &>/dev/null </dev/null &
+
 # ── Prereqs (always run, never optional) ──────────────────────────────────────
 # shellcheck source=install.d/10-prereqs.sh
 source "$DOTFILES/install.d/10-prereqs.sh"

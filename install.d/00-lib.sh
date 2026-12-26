@@ -42,6 +42,9 @@ else
 fi
 
 APPS_DIR="${APPS_DIR:-/Applications}"
+# For ${path/#$HOME/$TILDE}: a literal ~ there is expanded back by newer bash,
+# and \~ keeps its backslash in macOS's own.
+TILDE='~'
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 info()    { echo -e "  ${BLUE}→${RESET}  $*"; }
@@ -69,7 +72,7 @@ prompt() {
 link() {
   local src="$1"
   local dst="$2"
-  local label="${dst/#$HOME/\~}"
+  local label="${dst/#$HOME/$TILDE}"
 
   if [[ ! -e "$src" ]]; then
     error "Source not found: $src"
@@ -96,7 +99,7 @@ link() {
   if [[ -e "$dst" ]]; then
     local backup
     backup="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
-    warn "Backing up ${label} → ${backup/#$HOME/\~}"
+    warn "Backing up ${label} → ${backup/#$HOME/$TILDE}"
     if [[ "$DRY_RUN" == false ]]; then
       mv "$dst" "$backup"
     else
@@ -164,17 +167,23 @@ fetch() {
 
 # install_mas <app name> <App Store id>
 # `mas` waits forever when nobody is signed in to the App Store, so it gets a
-# time limit. Kept out of the Brewfile because there it froze the whole install.
+# time limit, and later apps are skipped once one ran out of time. Kept out of
+# the Brewfile because there it froze the whole install.
 install_mas() {
   if [[ -d "$APPS_DIR/$1.app" ]]; then
     success "Already installed: $1"
     SKIPPED+=("$1")
   elif [[ "$DRY_RUN" == true ]]; then
     dry "mas install $2 ($1)"
-  elif timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
+  elif [[ "${APP_STORE_OUT:-false}" == false ]] &&
+    timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
     success "Installed: $1"
     INSTALLED+=("$1")
   else
+    # Timed out: nobody is signed in, so don't wait again for the next app.
+    (($? != 124)) || APP_STORE_OUT=true
+    # mas runs itself again with sudo, and that copy outlives the time limit.
+    sudo -n pkill -f "mas install --force $2" 2>/dev/null || true
     warn "$1 did not install. Sign in to the App Store, then: mas install $2"
     ERRORS+=("$1: sign in to the App Store, then run: mas install $2")
   fi

@@ -89,6 +89,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - The tiling WM is `anomalyco/tap/spaceman`. Plain `spaceman` is an unrelated app.
 - Tagged lines install first, while the user is at the keyboard: `[signin]` for the sign-in tools, `[password]` for casks that need the Mac password (`.pkg` installers, or files in `/usr/local`). `brew` throws away the cached sudo password each time a cask needs it, so `keep_sudo` can't cover them. Tag any new cask like that.
 - The `[password]` apps go after the sign-ins: Tailscale opens itself once installed and its windows cover the Terminal.
+- `swiftlint` is installed by `58-mobile.sh`, because Homebrew refuses it until Xcode is there.
 - Databases are installed but never started at login. Use `brew services run <name>`.
 - Apps Homebrew doesn't carry go in `install.d/50-apps.sh` with their Apple team ID. A download with a different signature is not installed.
 
@@ -97,6 +98,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins). It ends by setting `SIGN_INS_DONE`, and from then on a skipped sign-in is reported, never asked again.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
+- `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out (nobody signed in), the later ones are skipped, or Xcode would wait two hours.
 - With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal by its real name (`/dev/ttys001`), because Bun programs such as `claude` crash on `/dev/tty`. Don't redirect commands from `/dev/tty`. Also, the wizard saves nothing when there is no terminal.
 - Three-finger swipe up needs three-finger drag off. macOS can't do both.
 - Apple Intelligence is turned off by a profile, because macOS 27 has no `defaults` key for it. Don't add `allowAssistant` to it: that can break Spotlight.

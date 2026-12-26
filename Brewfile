@@ -71,7 +71,6 @@ brew "docker"
 # ── Mobile ──────────────────────────────────────────────────────────────────
 brew "cocoapods"
 brew "xcodegen"
-brew "swiftlint"
 brew "scrcpy"
 cask "android-commandlinetools"     # sdkmanager, used by install.d/58-mobile.sh
 cask "android-platform-tools"       # adb, needed by scrcpy and bin/phone-mirror

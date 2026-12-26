@@ -39,7 +39,11 @@ module_mobile() {
   heading "Android SDK and emulators"
   mobile_android
   heading "Xcode and iOS simulator"
-  mobile_xcode && mobile_ios
+  if mobile_xcode; then
+    # Not in the Brewfile: Homebrew refuses to install it before Xcode.
+    brew_install swiftlint
+    mobile_ios
+  fi
   return 0
 }
 
