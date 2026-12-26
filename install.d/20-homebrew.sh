@@ -152,7 +152,7 @@ module_homebrew() {
         # Homebrew takes over apps installed by hand, except when the versions differ.
         while IFS= read -r line; do
           ERRORS+=("brew: ${line#→ }")
-        done < <(brew bundle check --verbose --file="$DOTFILES/Brewfile" 2>/dev/null | grep '^→')
+        done < <(brew bundle check --verbose --file="$DOTFILES/Brewfile" 2>&1 | grep '^→')
         if grep -q 'is different from the one being installed' "$log"; then
           ERRORS+=("brew: an app installed by hand has another version. Replace it with: brew install --cask --force <name>")
         fi
