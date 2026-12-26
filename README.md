@@ -77,7 +77,7 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between.
 
-1. **You:** the four questions, your Mac password, then GitHub, EnvPilot and App Store sign-ins. Apps that need your password install here too.
+1. **You:** the four questions, GitHub, EnvPilot and App Store sign-ins, then your Mac password for the apps that need it. Ctrl+C skips a sign-in.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
 3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature.
 4. `secrets` puts SSH keys, signing keys, AI proxy logins and agent configs back in place.
