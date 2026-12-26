@@ -168,6 +168,7 @@ sign_in_mcp_servers() {
 
   if [[ -n "$names" ]] && command -v claude &>/dev/null &&
     prompt "Sign in to these MCP servers now: ${names//$'\n'/, }?"; then
+    trap : INT # Ctrl+C skips one sign-in, not the rest
     for name in $names; do
       claude mcp login "$name" || warn "$name: not signed in. Later: claude mcp login $name"
       reset_tty

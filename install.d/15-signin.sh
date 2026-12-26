@@ -24,6 +24,7 @@ module_signin() {
 
   # A sign-in you skip is not asked again later. The parts that need it report it.
   info "Ctrl+C skips a sign-in"
+  trap : INT # it stops the sign-in, not this script
   if should_run apps || should_run agents; then ensure_gh || true; fi
   if should_run secrets && link_envpilot; then ask_vault_replace; fi
   reset_tty
@@ -34,6 +35,7 @@ module_signin() {
     echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}Sign in to the App Store (it is open now), then press Enter...${RESET} "
     read -r </dev/tty || true
   fi
+  trap - INT
 
   # Last, because Tailscale opens itself and its windows would cover the sign-ins.
   if should_run homebrew; then
