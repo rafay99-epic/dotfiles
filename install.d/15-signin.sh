@@ -23,8 +23,10 @@ module_signin() {
   fi
 
   # A sign-in you skip is not asked again later. The parts that need it report it.
+  info "Ctrl+C skips a sign-in"
   if should_run apps || should_run agents; then ensure_gh || true; fi
   if should_run secrets && link_envpilot; then ask_vault_replace; fi
+  reset_tty
 
   if { should_run apps && [[ ! -d "$APPS_DIR/TestFlight.app" || ! -d "$APPS_DIR/CleanMyKeyboard.app" ]]; } ||
     { should_run mobile && ! has_xcode && [[ ! -d "$APPS_DIR/Xcode.app" ]]; }; then

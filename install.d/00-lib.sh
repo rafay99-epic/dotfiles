@@ -10,6 +10,7 @@
 #   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N)
 #   - link <src> <dst>              → idempotent symlink with backup
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
+#   - reset_tty                     → repairs the terminal after a sign-in
 #   - keep_sudo                     → asks for the Mac password once and keeps it fresh
 #   - has_xcode                     → true when full Xcode is installed and selected
 #   - fetch <curl args...>          → curl that gives up on a stalled download
@@ -57,6 +58,7 @@ prompt() {
   local question="$1"
   local answer
 
+  reset_tty
   echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] "
   read -r answer </dev/tty 2>/dev/null || answer="y"
   echo ""
@@ -115,6 +117,10 @@ link() {
 # ── Sign-in helpers ───────────────────────────────────────────────────────────
 # has_tty → can we talk to the user? (false in CI)
 has_tty() { { : </dev/tty; } 2>/dev/null; }
+
+# reset_tty → makes Enter and Ctrl+C work again. A sign-in stopped with Ctrl+C
+# (envpilot login) can leave the terminal in raw mode, where both do nothing.
+reset_tty() { stty sane </dev/tty 2>/dev/null || true; }
 
 # ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it,
 # or when the sign-ins at the start are over (SIGN_INS_DONE)

@@ -170,6 +170,7 @@ sign_in_mcp_servers() {
     prompt "Sign in to these MCP servers now: ${names//$'\n'/, }?"; then
     for name in $names; do
       claude mcp login "$name" || warn "$name: not signed in. Later: claude mcp login $name"
+      reset_tty
     done
   fi
 
