@@ -21,32 +21,10 @@
 #   DOTFILES, DRY_RUN, RECONFIGURE
 #
 # Globals exported (after sourcing the loader):
-#   CODE_DIR, GIT_USER_NAME, GIT_USER_EMAIL, HAS_NAS, NAS_HOST, NAS_USER,
-#   NAS_SHARE_MEDIA, NAS_MOUNT_MEDIA, HAS_TIMEMACHINE_NAS, NAS_SHARE_TM,
-#   TM_SCHEDULE_MONTHLY, ENABLE_ARCHIVE_PROJECT, ARCHIVE_AFTER_MONTHS
+#   CODE_DIR, GIT_USER_NAME, GIT_USER_EMAIL, COMPUTER_NAME
 
 # ── Input helpers ────────────────────────────────────────────────────────────
 # Bash-3.2-compatible (macOS default). Avoids ${var,,}, [[ … =~ ]] is fine.
-
-# Ask a yes/no question. $2 = default ("true"|"yes"|"y" → yes; anything else → no).
-# Returns 0 (success) on yes, 1 on no. Re-asks on invalid input.
-ask_yn() {
-  local question="$1" default="${2:-no}" hint ans
-  case "$default" in
-    true|TRUE|yes|YES|y|Y|1) hint="[Y/n]" ;;
-    *)                       hint="[y/N]" ;;
-  esac
-  while true; do
-    printf "  %s %s " "$question" "$hint"
-    IFS= read -r ans
-    [[ -z "$ans" ]] && ans="$default"
-    case "$ans" in
-      y|Y|yes|YES|Yes|true|TRUE|True|1)  return 0 ;;
-      n|N|no|NO|No|false|FALSE|False|0)  return 1 ;;
-      *) printf "    %s? answer y or n%s\n" "$YELLOW" "$RESET" ;;
-    esac
-  done
-}
 
 # Ask for free text. Empty input = use the default (which may itself be empty).
 # Echoes the answer to stdout.
@@ -57,19 +35,6 @@ ask_text() {
   IFS= read -r ans
   [[ -z "$ans" ]] && ans="$default"
   printf '%s' "$ans"
-}
-
-# Ask for a positive integer.
-ask_int() {
-  local question="$1" default="${2:-1}" ans
-  while true; do
-    ans="$(ask_text "$question" "$default")"
-    if [[ "$ans" =~ ^[0-9]+$ ]] && (( ans >= 1 )); then
-      printf '%s' "$ans"
-      return 0
-    fi
-    printf "    %s? must be a positive integer%s\n" "$YELLOW" "$RESET" >&2
-  done
 }
 
 # ── Wizard body ──────────────────────────────────────────────────────────────
@@ -144,57 +109,11 @@ module_configure() {
   GIT_USER_EMAIL="$(ask_text "Your email:" "$default_email")"
   echo
 
-  # ── NAS ───────────────────────────────────────────────────────────────────
-  echo -e "  ${BOLD}NAS${RESET}"
-  echo -e "  ${DIM}(any SMB share — TrueNAS, Synology, generic Samba)${RESET}"
-  if ask_yn "Do you have a NAS to sync files to?" "$HAS_NAS"; then
-    HAS_NAS=true
-    NAS_HOST="$(ask_text       "NAS IP or hostname:"     "$NAS_HOST")"
-    NAS_USER="$(ask_text       "NAS username:"           "$NAS_USER")"
-    NAS_SHARE_MEDIA="$(ask_text "SMB share name for files:" "${NAS_SHARE_MEDIA:-media}")"
-    NAS_MOUNT_MEDIA="$(ask_text "Mount point on this Mac:"  "${NAS_MOUNT_MEDIA:-/Volumes/media}")"
-  else
-    HAS_NAS=false
-    # Force-disable every NAS-dependent feature so the file ends up consistent.
-    HAS_TIMEMACHINE_NAS=false
-    ENABLE_ARCHIVE_PROJECT=false
-  fi
+  # ── Mac name ──────────────────────────────────────────────────────────────
+  echo -e "  ${BOLD}This Mac${RESET}"
+  echo -e "  ${DIM}(shown on your network, in AirDrop and in the terminal)${RESET}"
+  COMPUTER_NAME="$(ask_text "Name for this Mac:" "$COMPUTER_NAME")"
   echo
-
-  # The rest of the wizard only asks NAS-dependent questions when HAS_NAS=true.
-  if [[ "$HAS_NAS" == "true" ]]; then
-
-    # ── Time Machine ────────────────────────────────────────────────────────
-    echo -e "  ${BOLD}Time Machine on NAS${RESET}"
-    echo -e "  ${DIM}(needs a SEPARATE share — Time Machine wants exclusive use)${RESET}"
-    if ask_yn "Set up Time Machine backups to your NAS?" "$HAS_TIMEMACHINE_NAS"; then
-      HAS_TIMEMACHINE_NAS=true
-      NAS_SHARE_TM="$(ask_text "SMB share name for Time Machine:" "${NAS_SHARE_TM:-timemachine}")"
-      if ask_yn "Replace Apple's hourly schedule with monthly-on-the-1st-at-03:00?" "$TM_SCHEDULE_MONTHLY"; then
-        TM_SCHEDULE_MONTHLY=true
-      else
-        TM_SCHEDULE_MONTHLY=false
-      fi
-    else
-      HAS_TIMEMACHINE_NAS=false
-    fi
-    echo
-
-    # Auto-sorting ~/Downloads onto the NAS now lives in the Porter app
-    # (~/Code/porter), not this dotfiles repo — so there's no sort-downloads
-    # question here anymore.
-
-    # ── archive-project ─────────────────────────────────────────────────────
-    echo -e "  ${BOLD}archive-project${RESET}"
-    echo -e "  ${DIM}(manual tool: move stale code projects from ~/Code/ to the NAS)${RESET}"
-    if ask_yn "Install archive-project?" "$ENABLE_ARCHIVE_PROJECT"; then
-      ENABLE_ARCHIVE_PROJECT=true
-      ARCHIVE_AFTER_MONTHS="$(ask_int "Default 'old enough to archive' threshold (months):" "$ARCHIVE_AFTER_MONTHS")"
-    else
-      ENABLE_ARCHIVE_PROJECT=false
-    fi
-    echo
-  fi
 
   # ── Write the file ─────────────────────────────────────────────────────────
   if ! mkdir -p "$cfg_dir" 2>/dev/null; then
@@ -202,9 +121,7 @@ module_configure() {
     return 1
   fi
 
-  # `chmod 600` because it has the NAS hostname + username and a fork of
-  # this dotfiles repo might one day include secrets here. 600 = only the
-  # owner can read it; no one else on the machine can.
+  # Only the owner can read it.
   write_local_env "$cfg_path"
   chmod 600 "$cfg_path"
 
@@ -240,41 +157,15 @@ EOF
   success "Wrote ${gc_local/#$HOME/~}"
 }
 
-# Write the captured values to $1, with section comments matching
-# local.env.example for grep-ability.
+# Write the captured values to $1. %q quotes them, so a name with quotes or
+# spaces still loads.
 write_local_env() {
-  local path="$1"
-  cat > "$path" <<EOF
-# =============================================================================
-# Prometheus Dotfiles — local config
-# =============================================================================
-# Generated by ./install.sh on $(date '+%Y-%m-%d at %H:%M').
-# Re-run ./install.sh --reconfigure to update, or edit by hand.
-# This file is gitignored — your values stay on this machine only.
-# Mode 0600 — owner-only readable.
-# =============================================================================
-
-# ─ Code projects ────────────────────────────────────────────────────────────
-CODE_DIR="$CODE_DIR"
-
-# ─ Git identity ─────────────────────────────────────────────────────────────
-GIT_USER_NAME="$GIT_USER_NAME"
-GIT_USER_EMAIL="$GIT_USER_EMAIL"
-
-# ─ NAS ──────────────────────────────────────────────────────────────────────
-HAS_NAS=$HAS_NAS
-NAS_HOST="$NAS_HOST"
-NAS_USER="$NAS_USER"
-NAS_SHARE_MEDIA="$NAS_SHARE_MEDIA"
-NAS_MOUNT_MEDIA="$NAS_MOUNT_MEDIA"
-
-# ─ Time Machine on the NAS ─────────────────────────────────────────────────
-HAS_TIMEMACHINE_NAS=$HAS_TIMEMACHINE_NAS
-NAS_SHARE_TM="$NAS_SHARE_TM"
-TM_SCHEDULE_MONTHLY=$TM_SCHEDULE_MONTHLY
-
-# ─ archive-project ──────────────────────────────────────────────────────────
-ENABLE_ARCHIVE_PROJECT=$ENABLE_ARCHIVE_PROJECT
-ARCHIVE_AFTER_MONTHS=$ARCHIVE_AFTER_MONTHS
-EOF
+  {
+    echo "# Generated by ./install.sh on $(date '+%Y-%m-%d at %H:%M'). See local.env.example."
+    echo "# Run ./install.sh --reconfigure to update, or edit by hand."
+    printf 'CODE_DIR=%q\n' "$CODE_DIR"
+    printf 'GIT_USER_NAME=%q\n' "$GIT_USER_NAME"
+    printf 'GIT_USER_EMAIL=%q\n' "$GIT_USER_EMAIL"
+    printf 'COMPUTER_NAME=%q\n' "$COMPUTER_NAME"
+  } >"$1"
 }

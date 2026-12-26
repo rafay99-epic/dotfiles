@@ -56,10 +56,7 @@ mobile_xcode() {
     return 0
   fi
   if [[ ! -d "$APPS_DIR/Xcode.app" ]]; then
-    if ! prompt "Install Xcode from the App Store (3 GB or more)?"; then
-      warn "No Xcode, so no iOS simulator"
-      return 1
-    fi
+    info "Installing Xcode from the App Store (3 GB or more)..."
     MAS_TIMEOUT=7200 install_mas "Xcode" 497799835
     [[ -d "$APPS_DIR/Xcode.app" ]] || return 1
   fi
@@ -118,12 +115,11 @@ mobile_android() {
     success "Already installed: Android SDK packages"
     SKIPPED+=("Android SDK")
   else
-    if ! prompt "Accept the Android SDK licences and download ${#missing[@]} packages (several GB)?"; then
-      return 0
-    fi
+    info "Accepting the Android SDK licences and downloading ${#missing[@]} packages (several GB)..."
     mkdir -p "$ANDROID_SDK"
     # `yes` is killed by the closed pipe when sdkmanager ends, hence the || true.
-    if sdkmanager --sdk_root="$ANDROID_SDK" "${missing[@]}" >/dev/null &&
+    # Homebrew's copy by path: an older sdkmanager on PATH can't read these names.
+    if "$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK" "${missing[@]}" >/dev/null &&
       { yes 2>/dev/null || true; } | "$ANDROID_SDK/$CMDLINE_TOOLS/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses >/dev/null; then
       success "Android SDK: ${#missing[@]} packages"
       INSTALLED+=("Android SDK")

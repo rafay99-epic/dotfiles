@@ -32,8 +32,10 @@ jobs:
             brew tap "$tap"
             brew trust --tap "$tap"
           done
-          brew bundle list --formula --file=Brewfile | xargs brew info --json=v2 --formula > formulae.json
-          brew bundle list --cask --file=Brewfile | xargs brew info --json=v2 --cask > casks.json
+          # Full names from the file: `brew bundle list` drops the tap from casks, and
+          # plain "vitals" and "spaceman" are unrelated apps.
+          sed -nE 's/^brew +"([^"]+)".*/\1/p' Brewfile | xargs brew info --json=v2 --formula > formulae.json
+          sed -nE 's/^cask +"([^"]+)".*/\1/p' Brewfile | xargs brew info --json=v2 --cask > casks.json
           disabled="$(jq -r '(.formulae + .casks)[] | select(.disabled) | .full_name // .full_token' formulae.json casks.json)"
           if [[ -n "$disabled" ]]; then
             echo "::error::Homebrew no longer installs: $disabled"

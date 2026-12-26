@@ -12,7 +12,7 @@ Email **99marafay@gmail.com** with:
 
 - A description of the issue and where it lives (file + line)
 - Steps to reproduce
-- Your assessment of impact (local-only? remote? requires NAS access?)
+- Your assessment of impact (local-only? remote?)
 
 Expect a reply within 7 days. Fixes for confirmed issues are usually pushed within 30 days; severe issues sooner.
 

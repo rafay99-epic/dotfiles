@@ -7,7 +7,7 @@
 # Provides:
 #   - Color variables (RED, GREEN, YELLOW, BLUE, CYAN, BOLD, DIM, RESET)
 #   - Logging:  info / success / warn / error / heading / dry
-#   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N; honors $DRY_RUN)
+#   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N)
 #   - link <src> <dst>              → idempotent symlink with backup
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
 #   - keep_sudo                     → asks for the Mac password once and keeps it fresh
@@ -51,23 +51,11 @@ heading() { echo -e "\n${BOLD}${CYAN}▸  $*${RESET}"; echo -e "  ${CYAN}$(print
 dry()     { echo -e "  ${YELLOW}(dry)${RESET} $*"; }
 
 # ── Prompt helper ─────────────────────────────────────────────────────────────
-# prompt "Question?" → returns 0 for Y, 1 for N
-#   - In dry-run: prints the question, auto-answers Yes
-#   - When $YES_ALL is true (--yes flag): prints + auto-Yes (real run)
-#   - Otherwise: reads y/n from /dev/tty (default Y on bare Enter)
+# prompt "Question?" → returns 0 for yes, 1 for no. Enter means yes.
+# Only for the start and the end of the install, never in the middle.
 prompt() {
   local question="$1"
   local answer
-
-  if [[ "$DRY_RUN" == true ]]; then
-    echo -e "  ${YELLOW}(dry)${RESET} Would ask: ${BOLD}$question${RESET} → assuming Yes"
-    return 0
-  fi
-
-  if [[ "${YES_ALL:-false}" == true ]]; then
-    echo -e "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] ${GREEN}y${RESET}  ${CYAN}(--yes)${RESET}"
-    return 0
-  fi
 
   echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] "
   read -r answer </dev/tty 2>/dev/null || answer="y"

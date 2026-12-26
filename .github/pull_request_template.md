@@ -13,8 +13,7 @@
 
 <!-- How did you verify this works? Tick what applies; add specifics. -->
 
-- [ ] `shellcheck -x -S style install.sh bin/*` exits 0
-- [ ] `plutil -lint launchd/*.plist nas/*.inetloc` all OK (if plists touched)
+- [ ] `shellcheck` exits 0 (full command in CONTRIBUTING.md)
 - [ ] `brew bundle check` clean for any modified Brewfile
 - [ ] Ran on a clean shell / fresh terminal session
 - [ ] No hardcoded `/Users/<username>/` paths introduced

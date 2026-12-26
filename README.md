@@ -19,23 +19,21 @@ curl -fsSL https://dotfiles.rafay99.com/install.sh | bash
 The script will:
 
 1. Clone this repo into `~/dotfiles`
-2. **Run the first-run config wizard** — asks a handful of questions (code dir, git identity, NAS yes/no + IP/user/share, Time Machine, archive-project) and writes your answers to `~/.config/dotfiles/local.env` (mode 0600, never committed)
-3. Show the interactive module picker — pick which install modules to run (Homebrew, apps, keys and logins, symlinks, LaunchAgents, macOS tweaks, …)
-4. Run each selected module — modules whose feature you said "no" to in the wizard skip themselves silently
+2. Ask four things: your code folder, git name, git email and a name for this Mac
+3. Ask for your Mac password and sign-ins (GitHub, EnvPilot, App Store)
+4. Install and set up everything by itself, then open the MCP sign-in pages at the end
 
 After it finishes, open a new terminal tab and log out / back in.
 
 ### After the first install
 
-`./install.sh` is **idempotent** — re-running it loads your existing `~/.config/dotfiles/local.env` silently (one yellow line: `→ Loaded existing config — pass --reconfigure to re-ask`) and goes straight to the module picker. **It will not re-prompt the wizard questions.**
-
-To re-prompt the wizard (after changing NAS, fixing an email typo, flipping a feature on/off):
+Run `./install.sh` again any time. It skips what is done, applies the macOS settings again, and keeps your logins.
 
 ```bash
-./install.sh --reconfigure
+./install.sh --dry-run        # show what it would do
+./install.sh --reconfigure    # ask the four questions again
+./install.sh --only=mobile    # repair one part
 ```
-
-Your current values are pre-filled as the defaults — press Enter through every question you don't want to change.
 
 To inspect or edit your config by hand:
 
@@ -77,19 +75,18 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 ## Fresh Mac
 
-Run the installer and select every module. It needs you at the start and at the end, and runs alone in between.
+Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between.
 
-1. **Start:** it installs Homebrew, then asks for your Mac password, GitHub, EnvPilot and App Store sign-ins. Say yes to "walk away" to skip all later questions.
+1. **You:** the four questions, your Mac password, then GitHub, EnvPilot and App Store sign-ins. Apps that need your password install here too.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
 3. `apps` downloads the apps Homebrew doesn't carry and checks each one's developer signature.
 4. `secrets` puts SSH keys, signing keys, AI proxy logins and agent configs back in place.
 5. `symlinks`, `shells` and `agents` put the dotfiles, Neovim config and loadout skills where each tool looks for them.
 6. `mobile` installs Xcode from the App Store, Flutter, the Android SDK with two emulators, and the iOS simulator.
-7. **End:** Time Machine asks for your NAS password if it has no backup disk, and your MCP servers open their sign-in pages.
+7. `macos` names the Mac, turns on the firewall, and sets up the trackpad, Dock, Finder, menu bar and more.
+8. **You:** your MCP servers open their sign-in pages.
 
-Anything that failed is listed in the summary with the command that fixes it.
-
-By hand: ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft. For Time Machine, give your terminal Full Disk Access (System Settings, Privacy & Security).
+Anything that failed is listed in the summary with the command that fixes it. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
 
 ## Shell Configs
 

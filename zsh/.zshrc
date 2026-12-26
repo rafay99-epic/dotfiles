@@ -284,10 +284,6 @@ dev() {
 _dev() { _path_files -W "$HOME/Code" -/ }
 compdef _dev dev
 
-# Generic NAS jump alias (uses NAS_MOUNT_MEDIA from the dotfiles config if
-# you have one, otherwise the conventional /Volumes/media).
-alias media="cd \"\${NAS_MOUNT_MEDIA:-/Volumes/media}/\""
-
 # Personal per-project shortcuts live in ~/.config/dotfiles/aliases.local.sh
 # so they don't pollute the committed repo. Create that file with content
 # like:

@@ -71,9 +71,5 @@ module_prereqs() {
   echo -e "${BOLD}│       github.com/rafay99-epic               │${RESET}"
   echo -e "${BOLD}╰────────────────────────────────────────────╯${RESET}"
   echo ""
-  echo -e "  ${GREEN}✓${RESET}  Dotfile symlinks       ${CYAN}(always)${RESET}"
-  echo -e "  ${YELLOW}?${RESET}  Packages, apps, fonts  ${CYAN}(optional — Brewfile)${RESET}"
-  echo -e "  ${YELLOW}?${RESET}  Keys and logins        ${CYAN}(optional — EnvPilot)${RESET}"
-  echo ""
   [[ "$DRY_RUN" == true ]] && warn "DRY RUN — no changes will be made\n"
 }

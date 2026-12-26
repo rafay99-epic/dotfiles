@@ -42,8 +42,6 @@ brew "neovim"                       # core.editor in git/.gitconfig
 brew "coreutils"                    # GNU `timeout` and friends
 brew "shellcheck"                   # required before committing to this repo
 brew "cloc"                         # used by bin/bigfiles
-brew "pv"                           # used by bin/archive-project
-brew "zstd"                         # used by bin/archive-project
 brew "mas"                          # App Store apps: see install.d/50-apps.sh
 brew "mole"                         # disk cleanup
 

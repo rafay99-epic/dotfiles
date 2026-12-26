@@ -12,6 +12,7 @@
 # not stored in this public repo.
 
 VAULT_DIR="${VAULT_DIR:-$HOME/.local/share/dotfiles/vault}"
+VAULT_REPLACE=false
 
 # vault_dest <vault path> → where the file belongs; fails if it has no fixed home
 vault_dest() {
@@ -83,21 +84,37 @@ vault_download() {
     fi
   done < <(tr '\n' '\0' <<<"$paths" | xargs -0 -n1 -P5 bash -c 'vault_get "$1"' _)
 
-  if ((failed > 0)); then
+  if ((failed == 0)); then
+    VAULT_COMPLETE=true
+  else
     ERRORS+=("secrets: $failed files did not download — re-run ./install.sh --only=secrets")
   fi
 }
 
-# Copies downloaded files into place. Asks before replacing a different file,
-# because a login on this Mac can be newer than the saved copy.
+# Asked at the start, and only until the first restore is complete. Fresh tools put
+# default configs in place, so a new Mac wants yes. On a Mac already in use, its
+# logins can be newer than the saved ones.
+ask_vault_replace() {
+  [[ -f "$VAULT_DIR/.restored" ]] && return 0
+  if prompt "Replace key and login files already on this Mac with the saved ones? (backups are kept)"; then
+    VAULT_REPLACE=true
+  fi
+}
+
+# Copies downloaded files into place. After the first restore, files already on
+# this Mac are kept, because a login here can be newer than the saved copy. To
+# restore everything again, delete $VAULT_DIR/.restored first.
 vault_place() {
-  local src rel dst placed=0
+  local src rel dst placed=0 kept=0
   while IFS= read -r src; do
     rel="${src#"$VAULT_DIR"/}"
     dst="$(vault_dest "$rel")" || continue
     cmp -s "$src" "$dst" && continue
     if [[ -e "$dst" ]]; then
-      prompt "Replace ${dst/#$HOME/~} with the saved copy? (a backup is kept)" || continue
+      if [[ "$VAULT_REPLACE" == false ]]; then
+        kept=$((kept + 1))
+        continue
+      fi
       mv "$dst" "$dst.bak.$(date +%Y%m%d_%H%M%S)"
     fi
     mkdir -p "$(dirname "$dst")"
@@ -108,7 +125,7 @@ vault_place() {
 
   [[ -d "$HOME/.ssh" ]] && chmod 700 "$HOME/.ssh"
   [[ -d "$HOME/.cli-proxy-api" ]] && chmod 700 "$HOME/.cli-proxy-api"
-  success "Placed $placed files"
+  success "Placed $placed files, kept $kept that differ from the saved copy"
   INSTALLED+=("secrets ($placed files)")
 }
 
@@ -202,6 +219,7 @@ module_secrets() {
 
   vault_download || return 0
   vault_place
+  [[ "${VAULT_COMPLETE:-false}" == true ]] && touch "$VAULT_DIR/.restored"
   restore_mcp_servers
 
   # cliproxy-hub reads its keys from .env; they are stored as variables.
