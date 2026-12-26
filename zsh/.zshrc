@@ -1,198 +1,187 @@
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
+# =============================================================================
+# zsh/.zshrc: interactive Zsh. Fish mirrors it in fish/config.fish.
+# =============================================================================
+# Order matters: PATH, completion, fzf-tab, autosuggestions, highlighting,
+# history search, and zoxide near the end because it replaces `cd`.
 
-###########################################
-#            Startship Promote            #
-###########################################
-eval "$(starship init zsh)"
+# ── Cached init scripts ──────────────────────────────────────────────────────
+# _cached <tool> <command...>: sources what <command> prints. Tools like
+# starship print the same script every time, so it is saved in ~/.cache/zsh and
+# only made again when the tool or this file changes. The first line of the
+# saved file is the tool's real path, which has the version in it.
+_cached() {
+  local bin=${commands[$1]:A} file="$HOME/.cache/zsh/$1.zsh" saved_for script
+  shift
+  [[ -n $bin ]] || return 0
+  [[ -r $file ]] && read -r saved_for <"$file"
+  if [[ $saved_for != "# $bin" || $bin -nt $file || $HOME/.zshrc -nt $file ]]; then
+    script="$("$@")" || return 0
+    mkdir -p "$HOME/.cache/zsh"
+    print -r -- "# $bin"$'\n'"$script" >|"$file"
+  fi
+  source "$file"
+}
 
-
-# --- setup fzf theme ---
-fg="#CBE0F0"
-bg="#011628"
-bg_highlight="#143652"
-purple="#B388FF"
-blue="#06BCE4"
-cyan="#2CF9ED"
-
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
-
-export FZF_DEFAULT_OPTS="--color=fg:${fg},bg:${bg},hl:${purple},fg+:${fg},bg+:${bg_highlight},hl+:${purple},info:${blue},prompt:${cyan},pointer:${cyan},marker:${cyan},spinner:${cyan},header:${cyan}"
-
-
-# ---- FZF -----
-
-# Set up fzf key bindings and fuzzy completion
-eval "$(fzf --zsh)"
-
-#-------------------------------
-# Use case-sensitive completion
-#-------------------------------
-CASE_SENSITIVE="true"
-
-#-----------------------------------
-# Use hyphen-insensitive completion.
-#-----------------------------------
-HYPHEN_INSENSITIVE="true"
-
-#--------------------------------------
-# Disable auto-setting terminal title.
-#--------------------------------------
-ISABLE_AUTO_TITLE="true"
-
-#--------------------------------
-# Enable command auto-correction.
-#--------------------------------
-ENABLE_CORRECTION="true"
-
-#----------------
-#Time and date
-#----------------
-HIST_STAMPS="dd/mm/yyyy"
-
-#---------------
-#Plug for Shell
-#---------------
-plugins=(
-   git
-   zsh-autosuggestions
-   )
-
-#--------------
-#System Local
-#--------------
+# ── PATH ─────────────────────────────────────────────────────────────────────
 export LANG=en_US.UTF-8
-
-# ── nvm — lazy load ──────────────────────────────────────────────────────────
-# Sourcing nvm.sh costs ~600ms on every shell start. Defer it until the first
-# time `nvm`, `node`, `npm`, `npx`, `yarn`, or `pnpm` is actually invoked.
-#
-# Global npm tools (codex, claude-code, etc.) live in
-# $NVM_DIR/versions/node/<v>/bin — we pre-add the newest installed version to
-# $PATH so those binaries are findable immediately, without forcing nvm.sh to
-# source. nvm itself (version switching, .nvmrc auto-use) still loads on first
-# command invocation.
+export BUN_INSTALL="$HOME/.bun"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
 export NVM_DIR="$HOME/.nvm"
 
-# Newest installed version via glob qualifiers (n = numeric sort, On = descending,
-# so v22 wins over v18) — no ls/sort/tail forks.
-_nvm_latest=( "$NVM_DIR"/versions/node/*/bin(N/nOn) )
-(( $#_nvm_latest )) && export PATH="$_nvm_latest[1]:$PATH"
-unset _nvm_latest
-
-_nvm_lazy_init() {
-  # Drop our wrapper functions so the real commands (from nvm.sh) take over
-  unset -f nvm node npm npx yarn pnpm 2>/dev/null
-  [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
-  [[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+# Node: the version of nvm's `default` alias (lts/* → lts/krypton → v24.1.0),
+# or the newest installed one. nvm itself takes ~200 ms, so it loads on first use.
+_node=default
+while [[ -r "$NVM_DIR/alias/$_node" ]]; do _node=$(<"$NVM_DIR/alias/$_node"); done
+_nodes=("$NVM_DIR/versions/node/$_node/bin"(N-/) "$NVM_DIR"/versions/node/*/bin(N-/nOn))
+nvm() {
+  unfunction nvm
+  if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+    source "$NVM_DIR/nvm.sh"
+  elif [[ -s /opt/homebrew/opt/nvm/nvm.sh ]]; then
+    source /opt/homebrew/opt/nvm/nvm.sh
+  fi
+  nvm "$@"
 }
-for _cmd in nvm node npm npx yarn pnpm; do
-  eval "${_cmd}() { _nvm_lazy_init; ${_cmd} \"\$@\"; }"
-done
-unset _cmd
 
-# ---- Atuin (shell history) -----
-# Config: ~/.config/atuin/config.toml (symlinked from dotfiles/atuin/config.toml)
-# Ctrl+R → atuin TUI search. Up-arrow is left to default shell history.
-if command -v atuin >/dev/null 2>&1; then
-  eval "$(atuin init zsh --disable-up-arrow)"
-fi
-# Completion system: must init before fzf-tab and any compdef call below.
-# `compinit -C` trusts the cached ~/.zcompdump and skips the compaudit security
-# scan (~40ms). The full check still runs once the dump is older than 24h, so
-# completions for newly installed tools show up by the next day (or run
-# `rm ~/.zcompdump` to pick them up now).
-fpath=($HOME/.docker/completions $fpath)
+# (N-/) leaves out folders that don't exist. The first match wins.
+typeset -U path fpath
+path=(
+  $HOME/Code/loadout/bin(N-/)
+  $HOME/.cubic/bin(N-/)
+  $HOME/.opencode/bin(N-/)
+  $HOME/.kimi-code/bin(N-/)
+  $HOME/.bun/bin(N-/)
+  $HOME/.rbenv/shims(N-/) # enough for ruby, gem and bundle
+  $HOME/.rbenv/bin(N-/)
+  /opt/homebrew/opt/openjdk@17/bin(N-/)
+  $HOME/.local/bin
+  ${_nodes[1]}
+  /opt/homebrew/bin
+  /opt/homebrew/sbin
+  $HOME/.cargo/bin(N-/)
+  $path
+  $HOME/.maestro/bin(N-/)
+  $ANDROID_HOME/emulator(N-/)
+  $ANDROID_HOME/platform-tools(N-/)
+  $HOME/.lmstudio/bin(N-/)
+)
+unset _node _nodes
+
+# Flutter/Dart shims: resolve the SDK per folder (.fvmrc, pubspec, ...), falling
+# back to ~/.flutter-sdk/current. `fvx setup` rewrites the block below, so keep
+# comments out of it.
+# --- fvx ---
+export PATH="$HOME/.fvx/shims":"$PATH"
+# --- end fvx ---
+
+# Convex account for this folder (see convex-switch below). Takes 10 ms, so it
+# starts here and is read at the end.
+(( $+commands[cvx] )) && exec {_cvx_fd}< <(command cvx activate -q --env)
+
+# rbenv: the shims above do the work. `rbenv init` only adds `rbenv shell`.
+rbenv() { unfunction rbenv; eval "$(command rbenv init - zsh)"; rbenv "$@"; }
+
+# ── History ──────────────────────────────────────────────────────────────────
+# Used by the grey suggestions and by ↑. Ctrl+R uses Atuin's own history.
+HISTSIZE=100000
+SAVEHIST=100000
+setopt INC_APPEND_HISTORY     # saved right away, not when the shell closes
+setopt HIST_FCNTL_LOCK        # no lock file: a killed shell leaves one behind,
+                              # and the next ones wait seconds for it
+setopt HIST_IGNORE_ALL_DUPS   # keep only the latest of the same command
+setopt HIST_IGNORE_SPACE      # a space in front keeps a command out of it
+setopt HIST_REDUCE_BLANKS
+
+setopt INTERACTIVE_COMMENTS   # pasted commands can contain # comments
+setopt AUTO_CD                # `..` or a folder name alone goes there
+
+# ── Prompt ───────────────────────────────────────────────────────────────────
+# Starship draws the left side. By default it also starts once more for every
+# prompt to draw the clock, and once for PROMPT2 (an unfinished command).
+_starship_init() { starship init zsh --print-full-init | grep -v '^PROMPT2=' }
+_cached starship _starship_init
+RPROMPT='%F{#565f89}%D{%H:%M}%f'
+PROMPT2='%F{#565f89}∙%f '
+unfunction _starship_init
+
+# ── fzf and Atuin ────────────────────────────────────────────────────────────
+export FZF_DEFAULT_OPTS="--color=fg:#CBE0F0,bg:#011628,hl:#B388FF,fg+:#CBE0F0,bg+:#143652,hl+:#B388FF,info:#06BCE4,prompt:#2CF9ED,pointer:#2CF9ED,marker:#2CF9ED,spinner:#2CF9ED,header:#2CF9ED"
+_cached fzf fzf --zsh
+# Ctrl+R opens Atuin. ↑ keeps the normal history. Config: atuin/config.toml
+_cached atuin atuin init zsh --disable-up-arrow
+
+# ── Completion ───────────────────────────────────────────────────────────────
+# The full check (~20 ms) runs once a day, or when this file changes. Otherwise
+# the saved list is used. For a tool you just installed, delete ~/.zcompdump.
+fpath=($HOME/.docker/completions(N-/) $HOME/.bun(N-/) /opt/homebrew/share/zsh/site-functions $fpath)
 autoload -Uz compinit
-_zcd=( ~/.zcompdump(N.mh-24) )
-if (( $#_zcd )); then compinit -C; else compinit; fi
-unset _zcd
+_dump=("$HOME"/.zcompdump(N.mh-24))
+if [[ -n $_dump && $_dump -nt $HOME/.zshrc ]]; then
+  compinit -C -d "$HOME/.zcompdump"
+else
+  # compinit leaves the date alone when nothing changed, and would then run the
+  # full check in every new shell.
+  compinit -d "$HOME/.zcompdump" && touch "$HOME/.zcompdump"
+fi
+unset _dump
 
+zstyle ':completion:*' matcher-list 'm:{a-z-}={A-Z_}' # doc finds Documents
+zstyle ':completion:*' menu no
+zstyle ':completion:*:git-checkout:*' sort false
+zstyle ':completion:*:descriptions' format '[%d]'
 
-# ────────────────────────────────────────────────────────────────────────────
-# Zsh plugins — fish-like input experience
-# Loading order matters:
-#   1. fzf-tab               (must be before any other compdef-touching plugin)
-#   2. zsh-autosuggestions   (greyed inline suggestions; → or Ctrl+F to accept)
-#   3. zsh-syntax-highlighting (must be sourced LAST except for substring-search)
-#   4. zsh-history-substring-search (Ctrl+↑/↓ fuzzy-walk; must come after highlighting)
-# ────────────────────────────────────────────────────────────────────────────
-
-# ── fzf-tab — replaces Tab completion with an fzf picker ─────────────────────
-# Git-cloned by install.sh to ~/.local/share/zsh/fzf-tab (no brew formula).
+# Tab opens an fzf list with a preview. Cloned by install.d/40-shells.sh.
 if [[ -f "$HOME/.local/share/zsh/fzf-tab/fzf-tab.plugin.zsh" ]]; then
   source "$HOME/.local/share/zsh/fzf-tab/fzf-tab.plugin.zsh"
-
-  # Disable zsh's default sort so completions stay in the order eza/git print.
-  zstyle ':completion:*' menu no
-  zstyle ':completion:*:git-checkout:*' sort false
-
-  # Previews: cd uses eza tree, file ops use bat.
   zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza --icons=always --tree --level=2 --color=always $realpath 2>/dev/null || ls -la $realpath'
   zstyle ':fzf-tab:complete:(bat|cat|less|vim|nvim|code):*' fzf-preview 'bat --style=numbers --color=always --line-range :200 $realpath 2>/dev/null || cat $realpath'
-
-  # Group results by header (so completions read like a labelled menu).
-  zstyle ':completion:*' format '[%d]'
-  zstyle ':completion:*:descriptions' format '[%d]'
   zstyle ':fzf-tab:*' switch-group ',' '.'
 fi
 
-# ── zsh-autosuggestions ──────────────────────────────────────────────────────
-if [[ -f /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
-  source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-  # Subtle Tokyo-Night grey for the ghost suggestion.
+# ── Suggestions, colors, history search ──────────────────────────────────────
+_plugins=/opt/homebrew/share
+if [[ -f $_plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
   ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#565f89'
-  # → and Ctrl+F accept; Ctrl+Space accepts one word.
+  ZSH_AUTOSUGGEST_MANUAL_REBIND=1 # set its keys up once, not at every prompt
+  source $_plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
   bindkey '^F' autosuggest-accept
-  bindkey '^[[C' forward-char    # don't let → trigger accept-or-forward bug
+  bindkey '^[[C' forward-char # don't let → trigger accept-or-forward bug
 fi
-
-# ── zsh-syntax-highlighting (must be sourced near the end) ───────────────────
-if [[ -f /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
-  source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+[[ -f $_plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] &&
+  source $_plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+if [[ -f $_plugins/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
+  source $_plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+  # ↑ and ↓ find commands that contain what you typed, as in Fish. On an empty
+  # line they walk the history as usual. Not Ctrl+↑: that is Mission Control.
+  # Two codes per key, because terminals send either one.
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[OA' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+  bindkey '^[OB' history-substring-search-down
 fi
+unset _plugins
 
-# ── zsh-history-substring-search (must come AFTER syntax-highlighting) ───────
-if [[ -f /opt/homebrew/share/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
-  source /opt/homebrew/share/zsh-history-substring-search/zsh-history-substring-search.zsh
-  # Ctrl+↑ / Ctrl+↓ walks history filtered by what's already typed.
-  bindkey '^[[1;5A' history-substring-search-up
-  bindkey '^[[1;5B' history-substring-search-down
-fi
-
-
-# Git aliases & gm() function are defined further down (after kaku.zsh source)
-# because kaku redefines ga/gc/gst etc — these win by being last.
-
-
-#------------------
-#Launch Claude Code 
-#------------------
+# ── Aliases ──────────────────────────────────────────────────────────────────
 alias cc="claude --dangerously-skip-permissions"
+alias scrcpy120="scrcpy --video-codec=h265 --max-size=1920 --max-fps"
+alias mirror="$HOME/dotfiles/bin/phone-mirror" # waits for the phone on USB
 
-# Human terminals only. Agent shells (no TTY, or CLAUDECODE set) keep plain
-# cat/ls: no colour codes in tool output, no failures when bat/eza aren't on PATH.
-if [[ -z $CLAUDECODE && -t 1 ]]; then
-  alias cat="bat"
-fi
+alias gs="git status"
+alias g="git"
+alias gc="git clone"
+alias ga="git add *"
+alias branch="git branch -r"
+gm() { git commit -m "$1" && git push }
 
-# ---- Eza (better ls) ---------------------------------------------------------
-# Shared flags live in $EZA_BASE so every alias stays consistent.
-#   --icons=always                glyphs next to every entry
-#   --group-directories-first     folders rise to the top
-#   --classify=auto               /, *, @ markers when output is a TTY
-#   --color=always                keep colour through pagers (bat/less -R)
-#   --color-scale=all             gradient on size + age columns
-#   --color-scale-mode=gradient   smooth gradient instead of fixed buckets
-#   --hyperlink                   OSC-8 clickable paths (Ghostty/iTerm/WezTerm)
+# dev [folder]: go to ~/Code or a folder in it. `dev full stack` → ~/Code/full stack
+dev() { cd "$HOME/Code${*:+/$*}" }
+_dev() { _path_files -W "$HOME/Code" -/ }
+compdef _dev dev
+
+# ── eza (ls) ─────────────────────────────────────────────────────────────────
 export EZA_BASE="--icons=always --group-directories-first --classify=auto --color=always --color-scale=all --color-scale-mode=gradient --hyperlink"
-
-# Bigger icon → name gap so glyphs don't kiss the text.
 export EZA_ICON_SPACING=2
-
-# Tokyo-Night-ish palette. eza uses LS_COLORS syntax; `38;2;R;G;B` is 24-bit fg.
-# Reorder freely; first match wins.
+# Tokyo Night colors, in LS_COLORS syntax. First match wins.
 export EZA_COLORS="\
 di=1;38;2;122;162;247:\
 ex=1;38;2;158;206;106:\
@@ -235,118 +224,32 @@ uu=38;2;187;154;247:un=38;2;86;95;137:gu=38;2;187;154;247:gn=38;2;86;95;137:\
 *Dockerfile=38;2;125;207;255:*Makefile=38;2;255;158;100:\
 *README.md=1;4;38;2;158;206;106:*LICENSE=38;2;224;175;104"
 
-# Aliases defined further down (after kaku.zsh source) so kaku's `ll`/`la`/`l`
-# overrides don't clobber them.
-
-#-------------------
-#phone recording
-#-------------------
-
-alias scrcpy120="scrcpy --video-codec=h265 --max-size=1920 --max-fps"
-# mirror — wait for the phone on USB, then open scrcpy (see bin/phone-mirror)
-alias mirror="$HOME/dotfiles/bin/phone-mirror"
-
-
-
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="/opt/homebrew/opt/openjdk@17/bin:$PATH"
-export PATH="$HOME/.rbenv/bin:$PATH"
-# rbenv — shims on PATH is all ruby/gem/bundle need. `rbenv init` (~45ms) only
-# adds the `rbenv shell`/`rehash` wrapper, so load it on first `rbenv` call.
-export PATH="$HOME/.rbenv/shims:$PATH"
-rbenv() { unfunction rbenv; eval "$(command rbenv init - zsh)"; rbenv "$@"; }
-
-# bun completions
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
-
-# killport <port> — kills whatever is listening on a TCP port (see bin/killport)
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-
-[[ ":$PATH:" != *":$HOME/.config/kaku/zsh/bin:"* ]] && export PATH="$HOME/.config/kaku/zsh/bin:$PATH" # Kaku PATH Integration
-[[ -f "$HOME/.config/kaku/zsh/kaku.zsh" ]] && source "$HOME/.config/kaku/zsh/kaku.zsh" # Kaku Shell Integration
-export PATH=$PATH:$HOME/.maestro/bin
-
-
-
-# Project Keybing
-# dev [subpath...] — cd into ~/Code or a subdirectory beneath it.
-# Multiple args are joined with spaces, so `dev full stack` -> ~/Code/full stack.
-dev() {
-  if (( $# == 0 )); then
-    cd "$HOME/Code"
-  else
-    cd "$HOME/Code/$*"
-  fi
-}
-_dev() { _path_files -W "$HOME/Code" -/ }
-compdef _dev dev
-
-# Personal per-project shortcuts live in ~/.config/dotfiles/aliases.local.sh
-# so they don't pollute the committed repo. Create that file with content
-# like:
-#   alias myproj="cd $HOME/Code/MyProject/"
-# It's sourced silently if present.
-[[ -r "$HOME/.config/dotfiles/aliases.local.sh" ]] && \
-  source "$HOME/.config/dotfiles/aliases.local.sh"
-
-# Android SDK
-export ANDROID_HOME=$HOME/Library/Android/sdk
-export PATH=$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools
-
-# ── Git aliases ──────────────────────────────────────────────────────────────
-# After kaku.zsh source — kaku defines ga/gc/gst, we override here.
-alias gs="git status"
-alias g="git"
-alias gc="git clone"
-alias ga="git add *"
-alias branch="git branch -r"
-gm() { git commit -m "$1" && git push }
-
-# ── eza aliases ──────────────────────────────────────────────────────────────
-# Defined here (not next to EZA_BASE above) because kaku.zsh redefines
-# ll/la/l when it's sourced — these win by being last.
-# Core listings — `ls` is bound to the long view (same as `ll`).
-# Plain grid is still reachable via `lG`.
-# Human terminals only (see the cat alias above); agents get plain /bin/ls.
+# Only for people. Agent shells (no terminal, or CLAUDECODE set) keep the plain
+# cat and ls: no color codes in their output, and no need for bat or eza.
 if [[ -z $CLAUDECODE && -t 1 ]]; then
-  alias ls="eza $EZA_BASE --long --header --git --time-style=relative"
-  alias ll="eza $EZA_BASE --long --header --git --time-style=relative"
+  alias cat="bat"
+  _long="eza $EZA_BASE --long --header --git --time-style=relative"
+  alias ls="$_long"
+  alias ll="$_long"
+  alias la="$_long --all"
+  alias lla="$_long --all"
+  alias lr="$_long --sort=modified --reverse"
+  alias lS="$_long --sort=size --reverse"
+  alias lg="$_long --git-repos"
+  alias ld="eza $EZA_BASE --long --header --only-dirs"
   alias l="eza $EZA_BASE --oneline"
   alias lG="eza $EZA_BASE"
-  alias la="eza $EZA_BASE --long --header --git --time-style=relative --all"
-  alias lla="eza $EZA_BASE --long --header --git --time-style=relative --all"
-  # Tree views (depth-limited — unbounded trees in node_modules will ruin your day)
+  # Trees have a depth limit, because node_modules has none.
   alias lt="eza $EZA_BASE --tree --level=2"
   alias lt3="eza $EZA_BASE --tree --level=3"
   alias lta="eza $EZA_BASE --tree --level=2 --all --git-ignore"
   alias ltd="eza $EZA_BASE --tree --level=2 --only-dirs"
-  # Sorted views
-  alias lr="eza $EZA_BASE --long --header --git --time-style=relative --sort=modified --reverse"
-  alias lS="eza $EZA_BASE --long --header --git --time-style=relative --sort=size --reverse"
-  alias lg="eza $EZA_BASE --long --header --git --git-repos --time-style=relative"
-  alias ld="eza $EZA_BASE --long --header --only-dirs"
+  unset _long
 fi
 
-# kimi-code
-export PATH="$HOME/.kimi-code/bin:$PATH"
-
-# opencode
-export PATH="$HOME/.opencode/bin:$PATH"
-
-# ---- zoxide (smart cd) -----
-# MUST be initialized at the very end of this file: `--cmd cd` rebinds the `cd`
-# builtin, so anything that touches `cd`/PATH afterwards would clobber it.
-# Plain `cd foo` does fuzzy matching against frequent dirs; `cdi` opens an fzf picker.
-if command -v zoxide >/dev/null 2>&1; then
-  eval "$(zoxide init zsh --cmd cd)"
-fi
-
-
-# cubic
-export PATH="$HOME/.cubic/bin":$PATH
+# ── zoxide ───────────────────────────────────────────────────────────────────
+# `cd foo` jumps to the best match among the folders you use, `cdi` opens a list.
+_cached zoxide zoxide init zsh --cmd cd
 
 # --- convex-switch ---------------------------------------------------------
 # Auto-activate the linked Convex account when you cd into a project, and
@@ -363,19 +266,16 @@ _convex_switch_precmd() {
 autoload -Uz add-zsh-hook 2>/dev/null &&
   add-zsh-hook chpwd _convex_switch_hook &&
   add-zsh-hook precmd _convex_switch_precmd
-_convex_switch_hook   # run once for the current directory
+# Once for the current folder: read what the one started above printed.
+if [[ -n $_cvx_fd ]]; then
+  eval "$(<&$_cvx_fd)"
+  exec {_cvx_fd}<&-
+  unset _cvx_fd
+  : >| "$__CVX_STAMP"
+fi
 # --- end convex-switch -----------------------------------------------------
 
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:$HOME/.lmstudio/bin"
-# End of LM Studio CLI section
-
-# loadout — agent skill hub
-export PATH="$HOME/Code/loadout/bin:$PATH"
-
-# Flutter/Dart shims: resolve the SDK per folder (.fvmrc, pubspec, ...), falling
-# back to ~/.flutter-sdk/current. `fvx setup` rewrites the block below, so keep
-# comments out of it.
-# --- fvx ---
-export PATH="$HOME/.fvx/shims":"$PATH"
-# --- end fvx ---
+# Your own shortcuts for this Mac only, for example: alias blog="cd ~/Code/blog"
+[[ -r "$HOME/.config/dotfiles/aliases.local.sh" ]] &&
+  source "$HOME/.config/dotfiles/aliases.local.sh"
+unfunction _cached

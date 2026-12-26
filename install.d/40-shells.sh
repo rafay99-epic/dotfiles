@@ -7,6 +7,13 @@
 # from there.
 
 module_shells() {
+  # ── No "Last login" line in new terminals ─────────────────────────────────
+  if [[ "$DRY_RUN" == false ]]; then
+    touch "$HOME/.hushlogin"
+  else
+    dry "touch ~/.hushlogin"
+  fi
+
   # ── fzf-tab plugin (no brew formula — git clone idempotently) ─────────────
   FZF_TAB_DIR="$HOME/.local/share/zsh/fzf-tab"
   if [[ ! -d "$FZF_TAB_DIR" ]]; then

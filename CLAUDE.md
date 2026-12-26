@@ -115,7 +115,16 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 ### Atuin (shell history)
 - Configured in `atuin/config.toml`, symlinked by `install.sh` to `~/.config/atuin/config.toml`.
 - **Local-only** — `auto_sync = false`. No account, no server. To switch to sync later: `atuin register` then flip `auto_sync = true`.
-- Init in both shells: `atuin init {zsh,fish} --disable-up-arrow` — Ctrl+R is replaced by Atuin's TUI; up-arrow keeps default history behaviour to avoid surprises.
+- Init in both shells: `atuin init {zsh,fish} --disable-up-arrow` — Ctrl+R is replaced by Atuin's TUI; up-arrow does not open Atuin.
+
+### Zsh starts fast, keep it that way
+- About 85 ms to the first prompt. Don't add `eval "$(tool init zsh)"` to `zsh/.zshrc`: use `_cached`, which saves the output and makes it again when the tool or the file changes.
+- `nvm.sh` takes 200 ms, so it loads on the first `nvm` command. `node` and `npm` are on PATH without it.
+- `RPROMPT` is drawn by Zsh. Starship's own `right_format` starts a second process for every prompt (Fish still uses it).
+- Starship's `sudo` module stays off: it runs `sudo -n true` for every prompt, which keeps the sudo password cached.
+- `↑` searches the history for what is typed (zsh-history-substring-search), as Fish does. On an empty line it is the normal history.
+- `~/.hushlogin` hides the "Last login" line. `40-shells.sh` creates it.
+- In Ghostty, `⌥` with a number belongs to Spaceman (workspaces). Don't bind it.
 
 ### Flutter versions: fvx, not a dotfiles script
 - Handled by **fvx** (`~/Code/fvx`, `brew "rafay99-epic/apps/fvx"` in `Brewfile`). `fvx setup` puts `flutter`/`dart` shims at `$HOME/.fvx/shims` first on PATH (lines in `~/.zshenv`, `zsh/.zshrc`, `fish/config.fish`). Each call resolves the SDK from the current folder (`.fvmrc`, `pubspec.yaml`, ...), falling back to the `~/.flutter-sdk/current` symlink (`fvx default`).
