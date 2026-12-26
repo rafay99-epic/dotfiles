@@ -182,8 +182,10 @@ install_mas() {
   else
     # Timed out: nobody is signed in, so don't wait again for the next app.
     (($? != 124)) || APP_STORE_OUT=true
-    # mas runs itself again with sudo, and that copy outlives the time limit.
+    # mas runs itself again with sudo. That copy outlives the time limit and
+    # keeps the terminal in raw mode.
     sudo -n pkill -f "mas install --force $2" 2>/dev/null || true
+    reset_tty
     warn "$1 did not install. Sign in to the App Store, then: mas install $2"
     ERRORS+=("$1: sign in to the App Store, then run: mas install $2")
   fi
