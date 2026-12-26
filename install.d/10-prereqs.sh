@@ -34,7 +34,8 @@ module_prereqs() {
     success "Xcode Command Line Tools installed"
   else
     # Ensure the licence has been accepted
-    if ! /usr/bin/xcrun clang 2>&1 | grep -q "no input files"; then
+    # (No pipe to grep: clang exits non-zero here, which pipefail would report.)
+    if [[ "$(/usr/bin/xcrun clang 2>&1)" != *"no input files"* ]]; then
       if [[ "$DRY_RUN" == true ]]; then
         dry "sudo xcodebuild -license accept"
       else
