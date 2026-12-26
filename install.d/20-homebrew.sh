@@ -118,10 +118,11 @@ install_homebrew() {
   require_brew
 }
 
-# Brewfile lines tagged [early]: the tools the sign-ins need, and the apps that
-# ask for the Mac password. Installed while the user is still at the keyboard.
-brew_early() {
-  grep -F '[early]' "$DOTFILES/Brewfile" | brew bundle --file=- ||
+# brew_tagged <tag> → installs only the Brewfile lines with that tag, while the
+# user is still at the keyboard. [signin]: tools the sign-ins need. [password]:
+# apps that ask for the Mac password.
+brew_tagged() {
+  grep -F "[$1]" "$DOTFILES/Brewfile" | brew bundle --file=- ||
     warn "Some of the first packages failed, they are tried again below"
 }
 

@@ -67,8 +67,8 @@ module_prereqs() {
   # ── Banner ────────────────────────────────────────────────────────────────
   echo ""
   echo -e "${BOLD}╭────────────────────────────────────────────╮${RESET}"
-  echo -e "${BOLD}│       Prometheus Dotfiles — Setup           │${RESET}"
-  echo -e "${BOLD}│       github.com/rafay99-epic               │${RESET}"
+  echo -e "${BOLD}│       Prometheus Dotfiles — Setup          │${RESET}"
+  echo -e "${BOLD}│       github.com/rafay99-epic              │${RESET}"
   echo -e "${BOLD}╰────────────────────────────────────────────╯${RESET}"
   echo ""
   [[ "$DRY_RUN" == true ]] && warn "DRY RUN — no changes will be made\n"

@@ -12,20 +12,17 @@ module_signin() {
   fi
   if ! has_tty; then
     info "No terminal to ask in, skipping"
+    SIGN_INS_DONE=true
     return 0
   fi
 
   if should_run homebrew; then
     install_homebrew
-    info "First the sign-in tools and the apps that need your password..."
-    brew_early
-  fi
-  # After Homebrew, which asks by itself and forgets the password afterwards.
-  if should_run homebrew || should_run apps || should_run mobile || should_run macos; then
-    keep_sudo
+    info "First the sign-in tools..."
+    brew_tagged signin
   fi
 
-  # A failure here is not final: each module checks again and reports it.
+  # A sign-in you skip is not asked again later. The parts that need it report it.
   if should_run apps || should_run agents; then ensure_gh || true; fi
   if should_run secrets && link_envpilot; then ask_vault_replace; fi
 
@@ -35,5 +32,17 @@ module_signin() {
     echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}Sign in to the App Store (it is open now), then press Enter...${RESET} "
     read -r </dev/tty || true
   fi
+
+  # Last, because Tailscale opens itself and its windows would cover the sign-ins.
+  if should_run homebrew; then
+    info "Now the apps that need your Mac password. It asks once they are downloaded..."
+    brew_tagged password
+  fi
+  # After Homebrew, which asks by itself and forgets the password afterwards.
+  if should_run homebrew || should_run apps || should_run mobile || should_run macos; then
+    keep_sudo
+  fi
+  # shellcheck disable=SC2034 # read by ensure_gh and link_envpilot in other files
+  SIGN_INS_DONE=true
   success "That was the last question for a while, you can walk away"
 }

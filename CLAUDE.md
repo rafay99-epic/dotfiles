@@ -87,13 +87,14 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - `Brewfile` lists every package and app. To add or drop one, edit that file. There are no Y/N prompts for apps.
 - Third-party taps need `trusted: true`, or Homebrew refuses to load them on a fresh machine.
 - The tiling WM is `anomalyco/tap/spaceman`. Plain `spaceman` is an unrelated app.
-- Lines tagged `[early]` install first, while the user is at the keyboard: the sign-in tools, and casks that need the Mac password (`.pkg` installers, or files in `/usr/local`). `brew` throws away the cached sudo password each time a cask needs it, so `keep_sudo` can't cover them. Tag any new cask like that.
+- Tagged lines install first, while the user is at the keyboard: `[signin]` for the sign-in tools, `[password]` for casks that need the Mac password (`.pkg` installers, or files in `/usr/local`). `brew` throws away the cached sudo password each time a cask needs it, so `keep_sudo` can't cover them. Tag any new cask like that.
+- The `[password]` apps go after the sign-ins: Tailscale opens itself once installed and its windows cover the Terminal.
 - Databases are installed but never started at login. Use `brew services run <name>`.
 - Apps Homebrew doesn't carry go in `install.d/50-apps.sh` with their Apple team ID. A download with a different signature is not installed.
 
 ### One installer flow, nobody waits in the middle
 - `./install.sh` does everything. There is no menu and there are no per-setting questions. `--only=a,b` is for repairing one part. Don't add modes back.
-- Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins).
+- Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins). It ends by setting `SIGN_INS_DONE`, and from then on a skipped sign-in is reported, never asked again.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
 - With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal by its real name (`/dev/ttys001`), because Bun programs such as `claude` crash on `/dev/tty`. Don't redirect commands from `/dev/tty`. Also, the wizard saves nothing when there is no terminal.

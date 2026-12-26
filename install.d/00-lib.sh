@@ -116,11 +116,12 @@ link() {
 # has_tty → can we talk to the user? (false in CI)
 has_tty() { { : </dev/tty; } 2>/dev/null; }
 
-# ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it
+# ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it,
+# or when the sign-ins at the start are over (SIGN_INS_DONE)
 ensure_gh() {
   command -v gh &>/dev/null || return 1
   gh auth status &>/dev/null && return 0
-  has_tty || return 1
+  [[ "${SIGN_INS_DONE:-false}" == false ]] && has_tty || return 1
   info "Sign in to GitHub (needed for your private repos)"
   gh auth login --hostname github.com --git-protocol https --web
 }

@@ -190,6 +190,15 @@ link_envpilot() {
     return 1
   fi
 
+  # Skipped or failed at the start, and nobody is here now.
+  if [[ "${SIGN_INS_DONE:-false}" == true ]] &&
+    { [[ ! -f "$VAULT_DIR/.envpilot" ]] || ! envpilot whoami &>/dev/null; }; then
+    warn "Skipped: EnvPilot was not signed in at the start"
+    [[ "${ERRORS[*]-}" == *"secrets: "* ]] ||
+      ERRORS+=("secrets: not restored. Sign in with: ./install.sh --only=secrets")
+    return 1
+  fi
+
   if ! envpilot whoami &>/dev/null; then
     envpilot login || {
       ERRORS+=("secrets: EnvPilot login failed")
