@@ -492,10 +492,10 @@ format         = '[ $symbol$version](fg:cyan) '
 symbol         = '⍱ '
 version_format = 'v${major}.${minor}'
 
+# Off: it runs `sudo -n true` for every prompt, which also keeps your sudo
+# password cached for as long as you keep typing commands.
 [sudo]
-disabled = false
-format   = '[ $symbol](fg:red) '
-symbol   = ' '
+disabled = true
 
 [shlvl]
 disabled  = false
