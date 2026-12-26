@@ -99,7 +99,8 @@ mobile_flutter() {
 mobile_android() {
   local package missing=() entry name device avdmanager
   for package in "${ANDROID_PACKAGES[@]}"; do
-    [[ -d "$ANDROID_SDK/$package" ]] || missing+=("$package")
+    # "ndk/28.2" is the folder, "ndk;28.2" the name every sdkmanager version reads.
+    [[ -d "$ANDROID_SDK/$package" ]] || missing+=("${package//\//;}")
   done
 
   if [[ "$DRY_RUN" == true ]]; then
@@ -118,9 +119,9 @@ mobile_android() {
     info "Accepting the Android SDK licences and downloading ${#missing[@]} packages (several GB)..."
     mkdir -p "$ANDROID_SDK"
     # `yes` is killed by the closed pipe when sdkmanager ends, hence the || true.
-    # Homebrew's copy, not another one on PATH. Names go in as "ndk;28.2", because
-    # older versions of the tool can't read "ndk/28.2".
-    if "$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK" "${missing[@]//\//;}" >/dev/null &&
+    # Older versions ask to accept each licence while installing. Homebrew's copy by
+    # path, not another one on PATH.
+    if { yes 2>/dev/null || true; } | "$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK" "${missing[@]}" >/dev/null &&
       { yes 2>/dev/null || true; } | "$ANDROID_SDK/$CMDLINE_TOOLS/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses >/dev/null; then
       success "Android SDK: ${#missing[@]} packages"
       INSTALLED+=("Android SDK")
