@@ -229,10 +229,12 @@ module_macos() {
     # 999 is the most its own settings window accepts.
     killall Maccy 2>/dev/null || true
     defaults write org.p0deje.Maccy historySize -int 999
-    osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}' >/dev/null ||
-      warn "Could not add Maccy to the login items"
-    open -g -a Maccy
-    success "Maccy: 999 items, open it with Shift+Cmd+C"
+    # In the background: the first launch waits until you click a macOS prompt.
+    {
+      open -g -a Maccy
+      osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}'
+    } &>/dev/null </dev/null &
+    success "Maccy: 999 items, open it with Shift+Cmd+C. Click Open or Allow if macOS asks about it"
   else
     warn "Maccy is not installed, run ./install.sh --only=homebrew,macos"
   fi

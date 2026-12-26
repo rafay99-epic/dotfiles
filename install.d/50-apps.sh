@@ -16,9 +16,12 @@ latest_from_appcast() {
 }
 
 # latest_from_github <owner/repo> <asset name regex> → newest matching asset URL
+# Signed in when possible: GitHub allows few requests without it.
 latest_from_github() {
-  fetch "https://api.github.com/repos/$1/releases/latest" |
-    jq -r --arg re "$2" '[.assets[] | select(.name | test($re))][0].browser_download_url // empty'
+  local release
+  release="$(gh api "repos/$1/releases/latest" 2>/dev/null)" ||
+    release="$(fetch "https://api.github.com/repos/$1/releases/latest")"
+  jq -r --arg re "$2" '[.assets[] | select(.name | test($re))][0].browser_download_url // empty' <<<"$release"
 }
 
 # install_app_file <app name> <team id> <file.dmg|file.zip>
