@@ -10,20 +10,17 @@ Thanks for your interest. These dotfiles are primarily a personal setup, but if 
 
 ## The bar for changes
 
-Every shell script, plist, and Brewfile in this repo is checked in CI. Before pushing:
+Every shell script and the Brewfile in this repo is checked in CI. Before pushing:
 
 ```bash
 # Shell scripts — must exit 0 (warnings + info-level fail too)
-shellcheck -x -S style install.sh bin/*
-
-# Plists — every file must print OK
-for f in launchd/*.plist nas/*.inetloc; do plutil -lint "$f"; done
+shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
 
 # Brewfile — entries must resolve via Homebrew
 brew bundle check --file=Brewfile --verbose
 ```
 
-CI runs the same three commands. A red check is a release blocker.
+CI runs the same checks, and also looks up every Brewfile entry. A red check is a release blocker.
 
 ### Inline lint disables
 
@@ -39,13 +36,13 @@ Conventional Commits. The autolabeler and `git-cliff` both depend on this:
 - `docs: …` — docs-only changes → Docs, patch bump
 - `refactor: …` — code restructure with no behaviour change → Refactor
 
-Scope is optional: `feat(nas-mount): …` is fine, `feat: …` is also fine.
+Scope is optional: `feat(macos): …` is fine, `feat: …` is also fine.
 
 Keep the subject under 72 chars. Use the body to explain *why*, not *what* — the diff already shows the *what*.
 
 ## Portability rule
 
-**No hardcoded `/Users/<username>/` paths anywhere.** Use `$HOME` / `~` / `fish_add_path $HOME/...`. The repo is cloned across machines with different usernames and a hardcoded path silently breaks on a fresh install. See the **Cross-machine portability** section in `CLAUDE.md` for the full rationale and the launchd plist `__HOME__` templating pattern.
+**No hardcoded `/Users/<username>/` paths anywhere.** Use `$HOME` / `~` / `fish_add_path $HOME/...`. The repo is cloned across machines with different usernames and a hardcoded path silently breaks on a fresh install. See the **Cross-machine portability** section in `CLAUDE.md` for the full rationale.
 
 ## Releasing
 

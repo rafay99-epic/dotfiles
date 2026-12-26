@@ -23,11 +23,29 @@ jobs:
       - name: Update Homebrew
         run: brew update
 
-      - name: brew bundle check
+      # `brew bundle check` and `list` accept any name, so look each one up.
+      - name: Every package and app still exists
         run: |
-          set -e
-          # --verbose lists every formula/cask that would need to be installed.
-          # The job fails if any entry is unknown to Homebrew (renamed, removed, typo).
-          brew bundle check --file=Brewfile --verbose || true
-          # Re-run without --no-upgrade to surface unknown formulae as hard failures.
-          brew bundle list --file=Brewfile >/dev/null
+          set -euo pipefail
+          # Third-party names look like user/tap/name. Homebrew must trust the tap to read it.
+          sed -nE 's/^(brew|cask) +"([^"\/]+\/[^"\/]+)\/[^"]+".*/\2/p' Brewfile | sort -u | while read -r tap; do
+            brew tap "$tap"
+            brew trust --tap "$tap"
+          done
+          # Full names from the file: `brew bundle list` drops the tap from casks, and
+          # plain "vitals" and "spaceman" are unrelated apps.
+          sed -nE 's/^brew +"([^"]+)".*/\1/p' Brewfile | xargs brew info --json=v2 --formula > formulae.json
+          sed -nE 's/^cask +"([^"]+)".*/\1/p' Brewfile | xargs brew info --json=v2 --cask > casks.json
+          disabled="$(jq -r '(.formulae + .casks)[] | select(.disabled) | .full_name // .full_token' formulae.json casks.json)"
+          if [[ -n "$disabled" ]]; then
+            echo "::error::Homebrew no longer installs: $disabled"
+            exit 1
+          fi
+
+      - name: Every VS Code extension still exists
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016 # $1 belongs to the bash that xargs starts
+          brew bundle list --vscode --file=Brewfile | xargs -n1 -P8 bash -c '
+            curl -fsS --retry 3 -o /dev/null "https://marketplace.visualstudio.com/items?itemName=$1" ||
+              { echo "::error::Not in the marketplace: $1"; exit 1; }' _

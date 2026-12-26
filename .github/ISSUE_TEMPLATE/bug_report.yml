@@ -39,7 +39,7 @@ body:
     id: logs
     attributes:
       label: Relevant logs / output
-      description: Paste the output of the failing command. For sort-downloads bugs, attach `~/.sort-download/sort-downloads.log`.
+      description: Paste the output of the failing command. For Homebrew problems, attach `~/Library/Logs/dotfiles-brew.log`.
       render: shell
 
   - type: checkboxes

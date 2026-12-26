@@ -27,7 +27,7 @@ prefetch_cask() {
 
   info "Downloading $cask from a faster mirror..."
   tmp="$(mktemp)"
-  if curl -fsSL --max-time 600 "${url//VERSION/$version}" -o "$tmp" &&
+  if fetch --max-time 600 "${url//VERSION/$version}" -o "$tmp" &&
     [[ "$(shasum -a 256 "$tmp" | cut -d' ' -f1)" == "$sha" ]]; then
     mkdir -p "$(dirname "$file")"
     mv "$tmp" "$file"
@@ -96,14 +96,11 @@ brew_progress() {
   printf '%s' "$clear"
 }
 
-module_homebrew() {
-  # ── Homebrew ──────────────────────────────────────────────────────────────
-  heading "Homebrew"
-
+install_homebrew() {
   if ! command -v brew &>/dev/null; then
     if [[ "$DRY_RUN" == false ]]; then
       info "Installing Homebrew..."
-      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || {
+      /bin/bash -c "$(fetch https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || {
         error "Homebrew installation failed."
         exit 1
       }
@@ -117,11 +114,23 @@ module_homebrew() {
     else
       dry "/bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
     fi
-  else
-    success "Homebrew already installed ($(brew --version | head -1))"
   fi
-
   require_brew
+}
+
+# brew_tagged <tag> → installs only the Brewfile lines with that tag, while the
+# user is still at the keyboard. [signin]: tools the sign-ins need. [password]:
+# apps that ask for the Mac password.
+brew_tagged() {
+  grep -F "[$1]" "$DOTFILES/Brewfile" | brew bundle --file=- ||
+    warn "Some of the first packages failed, they are tried again below"
+}
+
+module_homebrew() {
+  # ── Homebrew ──────────────────────────────────────────────────────────────
+  heading "Homebrew"
+  install_homebrew
+  success "Homebrew $(brew --version | sed -n '1s/^Homebrew //p')"
 
   # ── Packages and apps (via Brewfile) ─────────────────────────────────────
   # Declarative install — see ./Brewfile for the full list.
@@ -132,7 +141,7 @@ module_homebrew() {
     prefetch_cask obs \
       "https://github.com/obsproject/obs-studio/releases/download/VERSION/OBS-Studio-VERSION-macOS-Apple.dmg"
     if [[ "$DRY_RUN" == false ]]; then
-      local log="$HOME/Library/Logs/dotfiles-brew.log"
+      local line log="$HOME/Library/Logs/dotfiles-brew.log"
       info "Installing packages and apps (full log: ${log/#$HOME/~})"
       if brew bundle --verbose --file="$DOTFILES/Brewfile" 2>&1 | brew_progress "$DOTFILES/Brewfile" "$log"; then
         success "Brewfile applied"
@@ -140,6 +149,13 @@ module_homebrew() {
       else
         error "brew bundle reported errors"
         ERRORS+=("brew bundle: some entries failed, see ~/Library/Logs/dotfiles-brew.log")
+        # Homebrew takes over apps installed by hand, except when the versions differ.
+        while IFS= read -r line; do
+          ERRORS+=("brew: ${line#→ }")
+        done < <(brew bundle check --verbose --file="$DOTFILES/Brewfile" 2>&1 | grep '^→')
+        if grep -q 'is different from the one being installed' "$log"; then
+          ERRORS+=("brew: an app installed by hand has another version. Replace it with: brew install --cask --force <name>")
+        fi
       fi
     else
       dry "brew bundle --file=$DOTFILES/Brewfile"
@@ -150,20 +166,19 @@ module_homebrew() {
   fi
 
   # Node.js via nvm (LTS)
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-  NVM_BREW_PREFIX="$(brew --prefix nvm 2>/dev/null || true)"
-  if [[ -n "$NVM_BREW_PREFIX" && -s "${NVM_BREW_PREFIX}/nvm.sh" ]]; then
-    # shellcheck disable=SC1091
-    source "${NVM_BREW_PREFIX}/nvm.sh"
-  fi
+  load_nvm
   if command -v nvm &>/dev/null; then
     if nvm ls --no-colors 2>/dev/null | grep -q "lts"; then
       success "Already installed: Node.js (LTS via nvm)"
       SKIPPED+=("node-lts")
     elif [[ "$DRY_RUN" == false ]]; then
       info "Installing Node.js LTS via nvm..."
-      nvm install --lts || warn "Could not install Node.js LTS via nvm"
-      INSTALLED+=("node-lts")
+      if nvm install --lts; then
+        INSTALLED+=("node-lts")
+      else
+        error "Could not install Node.js LTS via nvm"
+        ERRORS+=("Node.js not installed, run: nvm install --lts")
+      fi
     else
       dry "nvm install --lts"
     fi

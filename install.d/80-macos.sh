@@ -2,11 +2,7 @@
 # =============================================================================
 # install.d/80-macos.sh — macOS Preferences via `defaults write`
 # =============================================================================
-# Y/N prompts for Dock, Finder, Trackpad, Screenshots, Mission Control, Menu Bar
-# Clock and Battery percentage.
-#
-# Process restarts (Dock, Finder, SystemUIServer) happen at the end based on
-# which tweaks actually changed.
+# Applies every setting without asking. To drop one, delete its lines here.
 
 # Apps pinned to the Dock, left to right. Ones that aren't installed are skipped.
 DOCK_APPS=(
@@ -41,11 +37,6 @@ pin_dock_apps() {
     warn "None of the Dock apps are installed, leaving the Dock alone"
     return 0
   fi
-  if [[ "$DRY_RUN" == true ]]; then
-    dry "defaults write com.apple.dock persistent-apps (${#tiles[@]} apps)"
-    return 0
-  fi
-
   backup="$HOME/dock-settings-backup-$(date +%Y%m%d_%H%M%S).plist"
   if ! defaults export com.apple.dock "$backup"; then
     error "Could not back up the Dock, leaving it alone"
@@ -53,9 +44,7 @@ pin_dock_apps() {
     return 0
   fi
   defaults write com.apple.dock persistent-apps -array "${tiles[@]}"
-  NEEDS_DOCK_RESTART=true
   success "Dock: pinned ${#tiles[@]} apps (old Dock saved to ${backup/#$HOME/~})"
-  INSTALLED+=("macos: dock apps")
 }
 
 # Every Spotlight category except apps (System.applications).
@@ -80,224 +69,198 @@ true_tone_off() {
     client.enabled' 2>/dev/null)" && [[ "$state" == false ]]
 }
 
+# set_mac_name → the name on the network, in AirDrop and in the terminal
+set_mac_name() {
+  local host
+  # The network name only allows letters, digits and dashes.
+  host="$(printf '%s' "$COMPUTER_NAME" | LC_ALL=C tr -cs 'A-Za-z0-9' '-')"
+  host="${host#-}"
+  host="${host%-}"
+  if [[ "$(scutil --get ComputerName 2>/dev/null)" == "$COMPUTER_NAME" &&
+    "$(scutil --get LocalHostName 2>/dev/null)" == "$host" ]]; then
+    success "Mac name: $COMPUTER_NAME"
+  elif [[ -n "$host" ]] && sudo scutil --set ComputerName "$COMPUTER_NAME" &&
+    sudo scutil --set LocalHostName "$host"; then
+    success "Mac name: $COMPUTER_NAME ($host.local)"
+  else
+    error "Could not name this Mac \"$COMPUTER_NAME\""
+    ERRORS+=("macos: Mac name not set, change it in System Settings → General → About")
+  fi
+}
+
+firewall_on() {
+  local firewall=/usr/libexec/ApplicationFirewall/socketfilterfw
+  [[ "$("$firewall" --getglobalstate)" == *enabled* ]] || sudo "$firewall" --setglobalstate on >/dev/null
+  if [[ "$("$firewall" --getglobalstate)" == *enabled* ]]; then
+    success "Firewall: on"
+  else
+    error "The firewall is still off"
+    ERRORS+=("macos: firewall is off, turn it on in System Settings → Network → Firewall")
+  fi
+}
+
+# Tap to click, three fingers up for Mission Control, four fingers down for the
+# windows of the current app. The settings are per finger count, not per
+# direction, so three down and four up work too. macOS can't use three fingers
+# for both dragging and swiping, so three-finger drag is off.
+set_trackpad() {
+  local domain
+  # The built-in trackpad, then a Bluetooth one.
+  for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
+    defaults write "$domain" Clicking -bool true
+    defaults write "$domain" TrackpadThreeFingerDrag -bool false
+    defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 2
+    defaults write "$domain" TrackpadFourFingerVertSwipeGesture -int 2
+  done
+  defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+  defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+  defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerDragGesture -bool false
+  defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerVertSwipeGesture -int 2
+  defaults -currentHost write NSGlobalDomain com.apple.trackpad.fourFingerVertSwipeGesture -int 2
+  defaults write com.apple.dock showMissionControlGestureEnabled -bool true
+  defaults write com.apple.dock showAppExposeGestureEnabled -bool true
+  # Pointer and scroll speed
+  defaults write NSGlobalDomain com.apple.trackpad.scaling -float 2.5
+  defaults write NSGlobalDomain com.apple.trackpad.scrolling -float 0.4412
+  success "Trackpad: tap to click, three fingers up for Mission Control, four down for app windows, faster pointer"
+}
+
+# apple_intelligence_off → opens the profile that turns Apple Intelligence off.
+# macOS only installs a profile when the user approves it in System Settings.
+apple_intelligence_off() {
+  local managed
+  for managed in "/Library/Managed Preferences" "/Library/Managed Preferences/$USER"; do
+    if [[ "$(plutil -extract allowWritingTools raw "$managed/com.apple.applicationaccess.plist" 2>/dev/null)" == false ]]; then
+      success "Apple Intelligence: off"
+      return 0
+    fi
+  done
+  open "$DOTFILES/macos/no-apple-intelligence.mobileconfig" &&
+    open "x-apple.systempreferences:com.apple.Profiles-Settings.extension"
+  warn "Apple Intelligence: approve \"No Apple Intelligence\" in System Settings to turn it off"
+}
+
 module_macos() {
   heading "macOS Preferences"
-
-  # ── Optional tweaks (user picks) ──────────────────────────────────────────
-  echo ""
-  echo -e "  ${CYAN}Optional system tweaks:${RESET}"
-  echo ""
-
-  # Track changes that need specific process restarts
-  NEEDS_DOCK_RESTART=false
-  NEEDS_FINDER_RESTART=false
-  NEEDS_SYSTEMUI_RESTART=false
-
-  # ── Dock ────────────────────────────────────────────────────────────────
-  if prompt "Auto-hide the Dock with no delay, a fast animation and no recent apps?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.dock autohide -bool true
-      defaults write com.apple.dock autohide-delay -float 0
-      # Slide animation length in seconds (0 = instant)
-      defaults write com.apple.dock autohide-time-modifier -float 0.15
-      defaults write com.apple.dock show-recents -bool false
-      success "Dock: auto-hide on, no delay, fast animation, no recent apps"
-      INSTALLED+=("macos: fast dock auto-hide")
-    else
-      dry "defaults write com.apple.dock autohide/autohide-delay/autohide-time-modifier/show-recents"
-    fi
-    NEEDS_DOCK_RESTART=true
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "name this Mac \"$COMPUTER_NAME\" and turn on the firewall"
+    dry "set up the trackpad, Dock, Finder, menu bar, Spotlight, Maccy, screenshots and windows"
+    dry "turn on dark mode, turn off Siri, True Tone and Apple Intelligence"
+    return 0
   fi
 
-  if prompt "Pin dev apps to the Dock (replaces the apps pinned now)?"; then
-    pin_dock_apps
-  fi
+  set_mac_name
+  firewall_on
+  set_trackpad
 
-  if prompt "Lock the Mac with Cmd + the top-right corner?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # 13 = Lock Screen, 1048576 = only while Cmd is held
-      defaults write com.apple.dock wvous-tr-corner -int 13
-      defaults write com.apple.dock wvous-tr-modifier -int 1048576
-      success "Hot corner: Cmd + top-right locks the screen"
-      INSTALLED+=("macos: lock hot corner")
-    else
-      dry "defaults write com.apple.dock wvous-tr-corner/wvous-tr-modifier"
-    fi
-    NEEDS_DOCK_RESTART=true
-  fi
+  # ── Appearance and windows ──────────────────────────────────────────────
+  defaults write NSGlobalDomain AppleInterfaceStyle -string Dark
+  defaults write NSGlobalDomain AppleIconAppearanceTheme -string RegularDark
+  # Spaceman and Rectangle place the windows, so macOS's own tiling is off.
+  defaults write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
+  defaults write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
+  defaults write com.apple.WindowManager EnableTilingOptionAccelerator -bool false
+  defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false
+  success "Dark mode, and no built-in window tiling"
+
+  # ── Dock and Mission Control ────────────────────────────────────────────
+  defaults write com.apple.dock autohide -bool true
+  defaults write com.apple.dock autohide-delay -float 0
+  # Slide animation length in seconds (0 = instant)
+  defaults write com.apple.dock autohide-time-modifier -float 0.15
+  defaults write com.apple.dock show-recents -bool false
+  defaults write com.apple.dock tilesize -int 55
+  defaults write com.apple.dock magnification -bool true
+  defaults write com.apple.dock largesize -int 41
+  defaults write com.apple.dock mineffect -string scale
+  # Keep Spaces in a fixed order
+  defaults write com.apple.dock mru-spaces -bool false
+  # Hot corner, top right: 13 = Lock Screen, 1048576 = only while Cmd is held
+  defaults write com.apple.dock wvous-tr-corner -int 13
+  defaults write com.apple.dock wvous-tr-modifier -int 1048576
+  success "Dock: fast auto-hide, no recent apps. Cmd + top-right corner locks the screen"
+  pin_dock_apps
 
   # ── Finder ──────────────────────────────────────────────────────────────
-  if prompt "Apply Finder tweaks (path bar, status bar, hidden files, list view, open to home, no sidebar tags, folders first, extensions, no .DS_Store on external drives)?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.finder ShowPathbar -bool true
-      defaults write com.apple.finder ShowStatusBar -bool true
-      defaults write com.apple.finder AppleShowAllFiles -bool true
-      defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
-      # Default view → list (Nlsv=list, icnv=icon, clmv=column, glyv=gallery)
-      defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
-      # New windows open to home folder (PfHm=home, PfDe=desktop, PfLo=custom path)
-      defaults write com.apple.finder NewWindowTarget -string "PfHm"
-      defaults write com.apple.finder NewWindowTargetPath -string "file://$HOME/"
-      # Hide the Tags section in the sidebar
-      defaults write com.apple.finder ShowRecentTags -bool false
-      defaults write com.apple.finder _FXSortFoldersFirst -bool true
-      # Search the current folder by default (SCcf), not the whole Mac
-      defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
-      defaults write NSGlobalDomain AppleShowAllExtensions -bool true
-      # No .DS_Store files on network or USB drives
-      defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
-      defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
-      success "Finder: path bar, status bar, hidden files, full path, list view, home folder, no tags, folders first, extensions"
-      INSTALLED+=("macos: finder tweaks")
-    else
-      dry "defaults write com.apple.finder ShowPathbar/ShowStatusBar/AppleShowAllFiles/FXShowPosixPathInTitle/FXPreferredViewStyle/NewWindowTarget/ShowRecentTags/_FXSortFoldersFirst/FXDefaultSearchScope"
-      dry "defaults write NSGlobalDomain AppleShowAllExtensions"
-      dry "defaults write com.apple.desktopservices DSDontWriteNetworkStores/DSDontWriteUSBStores"
-    fi
-    NEEDS_FINDER_RESTART=true
-  fi
-
-  # ── Trackpad ────────────────────────────────────────────────────────────
-  if prompt "Enable tap-to-click on trackpad?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
-      defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-      defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-      success "Trackpad tap-to-click enabled"
-      INSTALLED+=("macos: tap to click")
-    else
-      dry "defaults write trackpad Clicking -bool true"
-    fi
-  fi
+  defaults write com.apple.finder ShowPathbar -bool true
+  defaults write com.apple.finder ShowStatusBar -bool true
+  defaults write com.apple.finder AppleShowAllFiles -bool true
+  defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
+  # Default view → list (Nlsv=list, icnv=icon, clmv=column, glyv=gallery)
+  defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
+  # New windows open to home folder (PfHm=home, PfDe=desktop, PfLo=custom path)
+  defaults write com.apple.finder NewWindowTarget -string "PfHm"
+  defaults write com.apple.finder NewWindowTargetPath -string "file://$HOME/"
+  # Hide the Tags section in the sidebar
+  defaults write com.apple.finder ShowRecentTags -bool false
+  defaults write com.apple.finder _FXSortFoldersFirst -bool true
+  # Search the current folder by default (SCcf), not the whole Mac
+  defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
+  defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+  # No .DS_Store files on network or USB drives
+  defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+  defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+  success "Finder: path bar, hidden files, list view, home folder, folders first"
 
   # ── Screenshots ─────────────────────────────────────────────────────────
-  if prompt "Configure screenshots (PNG, no shadow, save to ~/Pictures/Screenshots)?"; then
-    SCREENSHOT_DIR="$HOME/Pictures/Screenshots"
-    if [[ "$DRY_RUN" == false ]]; then
-      mkdir -p "$SCREENSHOT_DIR"
-      defaults write com.apple.screencapture location -string "$SCREENSHOT_DIR"
-      defaults write com.apple.screencapture type -string png
-      defaults write com.apple.screencapture disable-shadow -bool true
-      success "Screenshots: PNG format, no shadow, saved to ~/Pictures/Screenshots"
-      INSTALLED+=("macos: screenshot config")
-    else
-      dry "mkdir -p $SCREENSHOT_DIR"
-      dry "defaults write com.apple.screencapture location/type/disable-shadow"
-    fi
-    NEEDS_SYSTEMUI_RESTART=true
-  fi
+  mkdir -p "$HOME/Pictures/Screenshots"
+  defaults write com.apple.screencapture location -string "$HOME/Pictures/Screenshots"
+  defaults write com.apple.screencapture type -string png
+  defaults write com.apple.screencapture disable-shadow -bool true
+  success "Screenshots: PNG, no shadow, saved to ~/Pictures/Screenshots"
 
-  # ── Mission Control ─────────────────────────────────────────────────────
-  if prompt "Prevent Mission Control from auto-rearranging Spaces?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.dock mru-spaces -bool false
-      success "Mission Control: Spaces will not auto-rearrange"
-      INSTALLED+=("macos: fixed spaces order")
-    else
-      dry "defaults write com.apple.dock mru-spaces -bool false"
-    fi
-    NEEDS_DOCK_RESTART=true
-  fi
-
-  # ── Menu Bar Clock ──────────────────────────────────────────────────────
-  if prompt "Show seconds in menu bar clock?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.menuextra.clock ShowSeconds -bool true
-      success "Menu bar clock: seconds enabled"
-      INSTALLED+=("macos: clock seconds")
-    else
-      dry "defaults write com.apple.menuextra.clock ShowSeconds -bool true"
-    fi
-    NEEDS_SYSTEMUI_RESTART=true
-  fi
-
-  # ── Menu Bar Icons ──────────────────────────────────────────────────────
-  if prompt "Hide the Rectangle and keyboard input icons in the menu bar?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # Rectangle reads this at launch. Open the app again to reach its settings.
-      defaults write com.knollsoft.Rectangle hideMenubarIcon -bool true
-      defaults write com.apple.TextInputMenu visible -bool false
-      defaults write com.apple.TextInputMenuAgent "NSStatusItem VisibleCC Item-0" -bool false
-      # These draw the menu bar and only pick up changes on restart. macOS reopens them.
-      killall TextInputMenuAgent MenuBarAgent ControlCenter 2>/dev/null || true
-      success "Menu bar: Rectangle and keyboard input icons hidden (restart Rectangle if it is open)"
-      INSTALLED+=("macos: fewer menu bar icons")
-    else
-      dry "defaults write com.knollsoft.Rectangle hideMenubarIcon"
-      dry "defaults write com.apple.TextInputMenu visible"
-      dry "defaults write com.apple.TextInputMenuAgent NSStatusItem VisibleCC Item-0"
-    fi
-  fi
-
-  # ── Battery ─────────────────────────────────────────────────────────────
-  if prompt "Show battery percentage in menu bar?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.controlcenter BatteryShowPercentage -bool true
-      success "Battery percentage visible in menu bar"
-      INSTALLED+=("macos: battery percentage")
-    else
-      dry "defaults write com.apple.controlcenter BatteryShowPercentage -bool true"
-    fi
-    NEEDS_SYSTEMUI_RESTART=true
-  fi
+  # ── Menu bar ────────────────────────────────────────────────────────────
+  defaults write com.apple.menuextra.clock ShowSeconds -bool true
+  defaults write com.apple.controlcenter BatteryShowPercentage -bool true
+  # Rectangle reads this at launch. Open the app again to reach its settings.
+  defaults write com.knollsoft.Rectangle hideMenubarIcon -bool true
+  defaults write com.apple.TextInputMenu visible -bool false
+  defaults write com.apple.TextInputMenuAgent "NSStatusItem VisibleCC Item-0" -bool false
+  success "Menu bar: seconds, battery percentage, no Rectangle or keyboard icon"
 
   # ── Spotlight ───────────────────────────────────────────────────────────
-  if prompt "Make Spotlight search apps only?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      # Despite its name, this key lists the categories that are turned off.
-      defaults write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
-      defaults write com.apple.Spotlight PasteboardHistoryEnabled -bool false
-      # On macOS 27 the search window belongs to "Siri AI". macOS reopens it.
-      killall "Siri AI" Spotlight 2>/dev/null || true
-      success "Spotlight: apps only"
-      INSTALLED+=("macos: spotlight apps only")
-    else
-      dry "defaults write com.apple.Spotlight EnabledPreferenceRules/PasteboardHistoryEnabled"
-    fi
-  fi
+  # Despite its name, this key lists the categories that are turned off.
+  defaults write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
+  defaults write com.apple.Spotlight PasteboardHistoryEnabled -bool false
+  success "Spotlight: apps only"
 
   # ── Clipboard history ───────────────────────────────────────────────────
-  if prompt "Set up Maccy to keep the last 999 copied items and open at login?"; then
-    if [[ "$DRY_RUN" == true ]]; then
-      dry "defaults write org.p0deje.Maccy historySize, add Maccy to login items"
-    elif [[ ! -d /Applications/Maccy.app ]]; then
-      warn "Maccy is not installed, run the homebrew module first"
-    else
-      # 999 is the most its own settings window accepts.
-      killall Maccy 2>/dev/null || true
-      defaults write org.p0deje.Maccy historySize -int 999
-      osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}' >/dev/null ||
-        warn "Could not add Maccy to the login items"
+  if [[ -d /Applications/Maccy.app ]]; then
+    # 999 is the most its own settings window accepts.
+    killall Maccy 2>/dev/null || true
+    defaults write org.p0deje.Maccy historySize -int 999
+    # In the background: the first launch waits until you click a macOS prompt.
+    {
       open -g -a Maccy
-      success "Maccy: 999 items, open it with Shift+Cmd+C"
-      INSTALLED+=("macos: clipboard history")
-    fi
+      osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}'
+    } &>/dev/null </dev/null &
+    success "Maccy: 999 items, open it with Shift+Cmd+C. Click Open or Allow if macOS asks about it"
+  else
+    warn "Maccy is not installed, run ./install.sh --only=homebrew,macos"
   fi
 
-  # ── Siri ────────────────────────────────────────────────────────────────
-  if prompt "Turn off Siri?"; then
-    if [[ "$DRY_RUN" == false ]]; then
-      defaults write com.apple.assistant.support "Assistant Enabled" -bool false
-      defaults write com.apple.Siri StatusMenuVisible -bool false
-      defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false
-      success "Siri: off"
-      INSTALLED+=("macos: siri off")
-    else
-      dry "defaults write com.apple.assistant.support/com.apple.Siri"
-    fi
+  # ── Siri and True Tone ──────────────────────────────────────────────────
+  defaults write com.apple.assistant.support "Assistant Enabled" -bool false
+  defaults write com.apple.Siri StatusMenuVisible -bool false
+  defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false
+  success "Siri: off"
+  if true_tone_off; then
+    success "True Tone: off"
+  else
+    warn "Could not turn off True Tone, use System Settings → Displays"
   fi
 
-  # ── True Tone ───────────────────────────────────────────────────────────
-  if prompt "Turn off True Tone?"; then
-    if [[ "$DRY_RUN" == true ]]; then
-      dry "turn off True Tone"
-    elif true_tone_off; then
-      success "True Tone: off"
-      INSTALLED+=("macos: true tone off")
-    else
-      warn "Could not turn off True Tone, use System Settings → Displays"
-    fi
-  fi
+  # ── Apply now ───────────────────────────────────────────────────────────
+  # Makes trackpad changes take effect without logging out.
+  /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
+  # These only read their settings when they start. macOS reopens them. On
+  # macOS 27 the Spotlight window belongs to "Siri AI".
+  local process
+  for process in Dock Finder SystemUIServer TextInputMenuAgent MenuBarAgent ControlCenter WindowManager "Siri AI" Spotlight; do
+    killall "$process" 2>/dev/null || true
+  done
+  apple_intelligence_off
+  INSTALLED+=("macOS preferences")
 
   # ── Manual tweaks reminder ──────────────────────────────────────────────
   # These settings cannot be scripted via defaults write / pmset — GUI only.
@@ -311,7 +274,7 @@ module_macos() {
   echo -e "      • Hide Bitwarden, Shottr and EasyCLIProxyAPI → System Settings → Menu Bar → turn each one off, then reopen the app"
   echo ""
   echo -e "    ${BOLD}Apple Intelligence${RESET}"
-  echo -e "      • Turn it off → Apple Intelligence & Siri"
+  echo -e "      • Approve the \"No Apple Intelligence\" profile → General → Device Management"
   echo ""
   echo -e "    ${BOLD}Safari${RESET}"
   echo -e "      • Turn on the Bitwarden extension → Safari → Settings → Extensions"
@@ -323,20 +286,4 @@ module_macos() {
   echo -e "    ${BOLD}Battery${RESET}"
   echo -e "      • Optimize video streaming while on battery → Battery → toggle on"
   echo ""
-
-  # ── Restart affected processes ──────────────────────────────────────────
-  if [[ "$DRY_RUN" == false ]]; then
-    if [[ "$NEEDS_DOCK_RESTART" == true ]]; then
-      killall Dock 2>/dev/null || true
-      info "Dock restarted"
-    fi
-    if [[ "$NEEDS_FINDER_RESTART" == true ]]; then
-      killall Finder 2>/dev/null || true
-      info "Finder restarted"
-    fi
-    if [[ "$NEEDS_SYSTEMUI_RESTART" == true ]]; then
-      killall SystemUIServer 2>/dev/null || true
-      info "SystemUIServer restarted"
-    fi
-  fi
 }

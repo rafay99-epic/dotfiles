@@ -7,10 +7,15 @@
 #  Cleanup:  brew bundle cleanup --file=Brewfile   (lists extras; --force removes)
 #
 #  Apps that Homebrew doesn't carry (Umbra, Edits, FacePilot, …) are downloaded
-#  by install.d/50-apps.sh. Xcode is installed by hand.
+#  by install.d/50-apps.sh. Xcode is installed by install.d/58-mobile.sh.
 #
 #  `trusted: true` is required on third-party taps: Homebrew refuses to load
 #  them on a fresh machine otherwise.
+#
+#  Tagged lines install first, while you are still at the keyboard: [signin] for
+#  the tools the sign-ins need, [password] for apps that ask for your Mac
+#  password. Tag a new app [password] if its installer is a .pkg or it writes to
+#  /usr/local.
 #
 # =============================================================================
 
@@ -31,15 +36,13 @@ brew "eza"
 brew "lsd"
 brew "jq"
 brew "ripgrep"
-brew "gh"
+brew "gh"                           # [signin] GitHub sign-in
 brew "git-delta"                    # diff pager set in git/.gitconfig
 brew "gitleaks"
 brew "neovim"                       # core.editor in git/.gitconfig
 brew "coreutils"                    # GNU `timeout` and friends
 brew "shellcheck"                   # required before committing to this repo
 brew "cloc"                         # used by bin/bigfiles
-brew "pv"                           # used by bin/archive-project
-brew "zstd"                         # used by bin/archive-project
 brew "mas"                          # App Store apps: see install.d/50-apps.sh
 brew "mole"                         # disk cleanup
 
@@ -68,7 +71,6 @@ brew "docker"
 # ── Mobile ──────────────────────────────────────────────────────────────────
 brew "cocoapods"
 brew "xcodegen"
-brew "swiftlint"
 brew "scrcpy"
 cask "android-commandlinetools"     # sdkmanager, used by install.d/58-mobile.sh
 cask "android-platform-tools"       # adb, needed by scrcpy and bin/phone-mirror
@@ -89,8 +91,8 @@ cask "codex"
 cask "steipete/tap/codexbar", trusted: true
 
 # ── Own apps and CLIs (rafay99-epic/apps) ───────────────────────────────────
-tap  "rafay99-epic/apps", trusted: true
-brew "rafay99-epic/apps/envpilot"
+tap  "rafay99-epic/apps", trusted: true # [signin]
+brew "rafay99-epic/apps/envpilot"   # [signin] keys and logins
 brew "rafay99-epic/apps/fvx"        # per-folder Flutter version
 brew "rafay99-epic/apps/cvx"        # per-folder Convex account
 cask "rafay99-epic/apps/coppice"
@@ -142,17 +144,17 @@ cask "grok-build-app"               # Cursor's current cask name
 cask "webstorm"
 cask "clion"
 cask "android-studio"
-cask "docker-desktop"
+cask "docker-desktop"               # [password]
 cask "github"                       # GitHub Desktop
 cask "bruno"
 cask "pgadmin4"
-cask "sf-symbols"
+cask "sf-symbols"                   # [password]
 
 # ── Everyday apps ───────────────────────────────────────────────────────────
 cask "brave-browser"
 cask "google-chrome"
 cask "whatsapp"
-cask "tailscale-app"
+cask "tailscale-app"                # [password]
 cask "localsend"
 cask "macpacker"
 cask "obs"

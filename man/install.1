@@ -37,91 +37,50 @@ install.sh \- modular installer for Prometheus Dotfiles
 .SH SYNOPSIS
 .B install.sh
 [\fB\-\-dry\-run\fR]
-[\fB\-\-yes\fR]
-[\fB\-\-only=\fIMODULES\fR]
-[\fB\-\-skip=\fIMODULES\fR]
 [\fB\-\-reconfigure\fR]
-[\fB\-\-modules\fR]
+[\fB\-\-only=\fIMODULES\fR]
 [\fB\-\-man\fR]
 [\fB\-\-help\fR]
-.PP
-.B INSTALL_MODULES=\fIMODULES\fR install.sh
 
 .SH DESCRIPTION
 .B install.sh
-is a modular dotfiles installer for macOS. Each major step (Homebrew,
-window manager, symlinks, LaunchAgents, macOS tweaks, etc.) lives in its
-own file under
-.IR install.d/ .
-The orchestrator parses flags, presents an interactive arrow-key picker
-to select which modules to run, then sources and calls each selected
-module's
-.B module_<name>()
-function in dependency order.
+sets up a whole Mac in one run. It asks its questions and sign-ins first, then
+installs everything without stopping, and opens the MCP sign-in pages at the end.
 .PP
-The interactive picker is pure bash \(em no
-.B whiptail
-or
-.B dialog
-dependency \(em so it works on a fresh macOS install where nothing extra
-has been brewed yet. Arrow keys move the cursor, Space toggles the
-highlighted module, Enter confirms and runs.
-.PP
-The script is idempotent: re-running it after a successful install
-detects what's already in place and skips it.
+It stops if no Apple account is signed in. Run it again after signing in, or
+after anything failed: it continues with the parts that are not done. Finished
+parts are skipped, and logins already on the
+Mac are kept.
 
 .SH OPTIONS
 .TP
 .B \-\-dry\-run
-Preview every action the script would take without making any changes.
-Symlinks are not created, Homebrew is not invoked, no
-.B defaults write
-runs. Useful for auditing a fresh install or seeing what's left to do
-on a configured machine. Combines with any other flag.
+Show what the script would do without changing anything.
 .TP
-.BR \-\-yes ", " \-y
-Run all modules with auto-Yes for every sub-prompt. Skips the interactive
-picker entirely. Equivalent to selecting everything in the picker.
+.B \-\-reconfigure
+Ask the setup questions again (code folder, git name, git email, name of this
+Mac) and overwrite
+.IR ~/.config/dotfiles/local.env .
+Your current answers are the defaults.
 .TP
 \fB\-\-only=\fIMODULES\fR
-Comma-separated list of modules to run (skips the picker). Mutually
-exclusive with
-.BR \-\-skip .
+Comma-separated list of modules to run, to repair one part.
 Example:
 .BR "\-\-only=symlinks,macos" .
 .TP
-\fB\-\-skip=\fIMODULES\fR
-Comma-separated list of modules to skip. All others run. Mutually
-exclusive with
-.BR \-\-only .
-.TP
-.B \-\-reconfigure
-Re-run the first-install wizard. Re-asks every question (code dir, git
-identity, NAS, Time Machine, sort-downloads, archive-project) and
-overwrites
-.IR ~/.config/dotfiles/local.env .
-Your current answers are pre-filled as the defaults, so you can press
-Enter through the questions you don't want to change. Run this when you
-want to flip a feature on or off, or when you've moved to a new NAS.
-.TP
-.B \-\-modules
-Print the available module list and exit.
-.TP
 .B \-\-man
-Open this man page in your pager.
+Open this man page.
 .TP
 .BR \-\-help ", " \-h
 Print a short usage summary and exit.
 
 .SH MODULES
-The following modules are available. Order below is the run order, not
-the menu order. Modules can be combined freely.
+A normal run does all of these.
 .TP
 .B symlinks
 Dotfile symlinks
 .RB ( ~/.zshrc ", " ~/.zprofile ", " ~/.config/* ", " ~/.local/bin/* ,
-fish functions, Spaceman config). Pre-checked in the
-picker by default \(em this is the core of dotfiles management.
+fish functions, Spaceman config).
 .TP
 .B homebrew
 Homebrew install + Brewfile bundle (every package, app and font), Node.js
@@ -134,28 +93,19 @@ Each app is installed only if its Apple developer signature matches.
 .TP
 .B secrets
 Restores SSH keys, signing keys, AI proxy logins, agent configs and MCP servers
-from an EnvPilot project. Opens a browser to sign in. Asks before replacing a
-file, and keeps a backup.
+from an EnvPilot project. The first run asks once whether to replace files that
+are already there, and keeps backups. Later runs keep them.
 .TP
 .B mobile
-Flutter through fvx, the Android SDK with two emulators, and the iOS simulator
-if Xcode has none. Downloads several GB. Run it after Xcode is installed.
+Xcode from the App Store if it is missing, Flutter through fvx, the Android SDK
+with two emulators, and the iOS simulator if Xcode has none. Downloads several GB.
 .TP
 .B macos
 macOS preferences via
 .BR defaults (1):
-Dock auto-hide delay, Finder tweaks, tap-to-click, screenshot location,
-Mission Control space order, battery
-percentage, and other quality-of-life adjustments.
-.TP
-.B launchd
-Background agents \(em monthly Time Machine LaunchDaemon (replaces
-Apple's hourly schedule) and the sort-downloads LaunchAgent (auto-sorts
-.B ~/Downloads
-and
-.B ~/Pictures/Screenshots
-to the TrueNAS share at
-.BR /Volumes/media/ ).
+the name of this Mac, firewall, trackpad, Dock, Finder, screenshots, menu bar,
+Spotlight, dark mode, and Siri and True Tone off. Opens a profile that turns
+off Apple Intelligence, which you approve in System Settings.
 .TP
 .B shells
 Shell plugins that don't ship via Homebrew \(em currently
@@ -168,111 +118,10 @@ plus the NvChad Neovim config.
 Clones the loadout repo and links its skills and AGENTS.md into every AI
 agent's config folder.
 
-.SH INTERACTIVE PICKER
-When no selection flag is given, the script opens a numbered picker:
-.PP
-.RS 4
-.EX
-[x] symlinks    \- Dotfile symlinks
-[ ] homebrew    \- Homebrew + Brewfile + Node + Bun
-[ ] apps        \- Apps and CLIs Homebrew does not carry
-[ ] secrets     \- Keys and logins from EnvPilot
-[ ] mobile      \- Flutter, Android SDK + emulators, iOS simulator
-[ ] macos       \- macOS preferences
-[ ] launchd     \- LaunchAgents
-[ ] shells      \- Shell plugins and Neovim
-[ ] agents      \- AI agents (loadout)
-.EE
-.RE
-.PP
-Keys:
-.PP
-.RS 4
-.nf
-\fB\(ua\fR / \fBk\fR     Move cursor up
-\fB\(da\fR / \fBj\fR     Move cursor down
-\fBSpace\fR     Toggle the highlighted module
-\fBa\fR         Select all
-\fBn\fR         Clear all
-\fBr\fR         Reset to defaults (symlinks only)
-\fBEnter\fR     Confirm and run
-\fBq\fR / \fBEsc\fR   Quit (clears selection, bails out)
-.fi
-.RE
-
-.SH EXAMPLES
-.PP
-Default \(em open the interactive picker:
-.PP
-.RS 4
-.EX
-\fB./install.sh\fR
-.EE
-.RE
-.PP
-Preview every action without making changes:
-.PP
-.RS 4
-.EX
-\fB./install.sh \-\-dry\-run\fR
-.EE
-.RE
-.PP
-Run only the symlink and macOS modules:
-.PP
-.RS 4
-.EX
-\fB./install.sh \-\-only=symlinks,macos\fR
-.EE
-.RE
-.PP
-Run everything except the app downloads and Homebrew install:
-.PP
-.RS 4
-.EX
-\fB./install.sh \-\-skip=apps,homebrew\fR
-.EE
-.RE
-.PP
-CI-friendly run \(em all modules, auto-Yes to every prompt:
-.PP
-.RS 4
-.EX
-\fB./install.sh \-\-yes\fR
-.EE
-.RE
-.PP
-Equivalent of
-.B \-\-only
-via environment variable (useful when piping the script through
-.BR bash (1)):
-.PP
-.RS 4
-.EX
-\fBINSTALL_MODULES=symlinks,macos ./install.sh\fR
-.EE
-.RE
-.PP
-Remote one-liner \(em clones the repo, then runs the installer:
-.PP
-.RS 4
-.EX
-\fBcurl \-fsSL https://dotfiles.rafay99.com/install.sh | bash\fR
-.EE
-.RE
-
-.SH ENVIRONMENT
-.TP
-.B INSTALL_MODULES
-Comma-separated list of modules to run, equivalent to
-.BR \-\-only .
-Honored only when no selection flag is given on the command line.
-Useful for scripted invocations and the curl bootstrap.
-
 .SH FILES
 .TP
 .B install.sh
-The orchestrator. Parses flags, presents the picker, runs modules.
+The orchestrator. Parses flags, runs modules.
 .TP
 .B install.d/
 Module directory.
@@ -286,8 +135,8 @@ Shared helpers: colors, logging,
 .BR curl_install ,
 .BR configure_claude_statusline .
 .TP
-.B install.d/01-menu.sh
-Module catalog, selection state, interactive picker, flag parsing.
+.B install.d/01-modules.sh
+The list of modules.
 .TP
 .BR install.d/10-prereqs.sh "  through  " install.d/80-macos.sh
 The actual module implementations. Each defines exactly one function:
@@ -301,7 +150,7 @@ module runs.
 .SH EXIT STATUS
 .TP
 .B 0
-Success \(em all selected modules completed without errors.
+Success \(em every module completed without errors.
 .TP
 .B 1
 One or more errors were recorded. See the summary at the end of the run
@@ -310,12 +159,10 @@ for the
 section listing what failed.
 .TP
 .B 130
-Interrupted by the user (Ctrl-C or Esc from the picker).
+Interrupted by the user (Ctrl-C).
 
 .SH SEE ALSO
 .BR brew (1),
-.BR launchctl (1),
-.BR tmutil (8),
 .BR defaults (1),
 .BR bash (1)
 .PP

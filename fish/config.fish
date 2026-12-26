@@ -264,15 +264,6 @@ alias scrcpy120="scrcpy --video-codec=h265 --max-size=1920 --max-fps"
 # `dev` is defined as a function in fish/functions/dev.fish (takes optional subpath args).
 # `gm` is defined as a function in fish/functions/gm.fish (git commit -m + push).
 
-# ── NAS jump ──────────────────────────────────────────────────────────────────
-# Uses NAS_MOUNT_MEDIA from the dotfiles config if present, else the
-# conventional /Volumes/media.
-if set -q NAS_MOUNT_MEDIA
-    alias media="cd $NAS_MOUNT_MEDIA/"
-else
-    alias media="cd /Volumes/media/"
-end
-
 # ── Personal per-project shortcuts ────────────────────────────────────────────
 # Live in ~/.config/dotfiles/aliases.local.fish so they don't pollute the
 # committed repo. Create that file with content like:

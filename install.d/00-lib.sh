@@ -7,9 +7,15 @@
 # Provides:
 #   - Color variables (RED, GREEN, YELLOW, BLUE, CYAN, BOLD, DIM, RESET)
 #   - Logging:  info / success / warn / error / heading / dry
-#   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N; honors $DRY_RUN)
+#   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N)
 #   - link <src> <dst>              → idempotent symlink with backup
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
+#   - reset_tty                     → repairs the terminal after a sign-in
+#   - apple_signed_in               → true when an Apple account is signed in
+#   - keep_sudo                     → asks for the Mac password once and keeps it fresh
+#   - has_xcode                     → true when full Xcode is installed and selected
+#   - fetch <curl args...>          → curl that gives up on a stalled download
+#   - install_mas <name> <id>       → App Store install with a time limit
 #   - require_brew                  → exits if Homebrew is missing
 #   - brew_tap <tap>                → idempotent tap
 #   - brew_install <formula> [--cask] → idempotent install, populates global arrays
@@ -31,8 +37,15 @@ if [[ -t 1 ]]; then
   RED=$'\e[0;31m'; YELLOW=$'\e[0;33m'; GREEN=$'\e[0;32m'
   BLUE=$'\e[0;34m'; CYAN=$'\e[0;36m'; BOLD=$'\e[1m'; DIM=$'\e[2m'; RESET=$'\e[0m'
 else
-  RED=''; YELLOW=''; GREEN=''; BLUE=''; CYAN=''; BOLD=''; DIM=''; RESET=''
+  RED=''; YELLOW=''; GREEN=''; BLUE=''; CYAN=''; BOLD=''; RESET=''
+  # shellcheck disable=SC2034 # read by 05-configure.sh, which is sourced at runtime
+  DIM=''
 fi
+
+APPS_DIR="${APPS_DIR:-/Applications}"
+# For ${path/#$HOME/$TILDE}: a literal ~ there is expanded back by newer bash,
+# and \~ keeps its backslash in macOS's own.
+TILDE='~'
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 info()    { echo -e "  ${BLUE}→${RESET}  $*"; }
@@ -43,35 +56,24 @@ heading() { echo -e "\n${BOLD}${CYAN}▸  $*${RESET}"; echo -e "  ${CYAN}$(print
 dry()     { echo -e "  ${YELLOW}(dry)${RESET} $*"; }
 
 # ── Prompt helper ─────────────────────────────────────────────────────────────
-# prompt "Question?" → returns 0 for Y, 1 for N
-#   - In dry-run: prints the question, auto-answers Yes
-#   - When $YES_ALL is true (--yes flag): prints + auto-Yes (real run)
-#   - Otherwise: reads y/n from /dev/tty (default Y on bare Enter)
+# prompt "Question?" → returns 0 for yes, 1 for no. Enter means yes.
+# Only for the start and the end of the install, never in the middle.
 prompt() {
   local question="$1"
   local answer
 
-  if [[ "$DRY_RUN" == true ]]; then
-    echo -e "  ${YELLOW}(dry)${RESET} Would ask: ${BOLD}$question${RESET} → assuming Yes"
-    return 0
-  fi
-
-  if [[ "${YES_ALL:-false}" == true ]]; then
-    echo -e "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] ${GREEN}y${RESET}  ${CYAN}(--yes)${RESET}"
-    return 0
-  fi
-
+  reset_tty
   echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] "
   read -r answer </dev/tty 2>/dev/null || answer="y"
   echo ""
-  [[ "${answer:-y}" =~ ^[Yy]$ ]]
+  [[ "${answer:-y}" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
 # ── Symlink helper ────────────────────────────────────────────────────────────
 link() {
   local src="$1"
   local dst="$2"
-  local label="${dst/#$HOME/\~}"
+  local label="${dst/#$HOME/$TILDE}"
 
   if [[ ! -e "$src" ]]; then
     error "Source not found: $src"
@@ -98,7 +100,7 @@ link() {
   if [[ -e "$dst" ]]; then
     local backup
     backup="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
-    warn "Backing up ${label} → ${backup/#$HOME/\~}"
+    warn "Backing up ${label} → ${backup/#$HOME/$TILDE}"
     if [[ "$DRY_RUN" == false ]]; then
       mv "$dst" "$backup"
     else
@@ -120,13 +122,92 @@ link() {
 # has_tty → can we talk to the user? (false in CI)
 has_tty() { { : </dev/tty; } 2>/dev/null; }
 
-# ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it
+# reset_tty → makes Enter and Ctrl+C work again. A sign-in stopped with Ctrl+C
+# (envpilot login) can leave the terminal in raw mode, where both do nothing.
+reset_tty() { stty sane </dev/tty 2>/dev/null || true; }
+
+# ensure_gh → signs in to GitHub if needed; fails when nobody is there to do it,
+# or when the sign-ins at the start are over (SIGN_INS_DONE)
 ensure_gh() {
   command -v gh &>/dev/null || return 1
   gh auth status &>/dev/null && return 0
-  has_tty || return 1
+  [[ "${SIGN_INS_DONE:-false}" == false ]] && has_tty || return 1
   info "Sign in to GitHub (needed for your private repos)"
-  gh auth login --hostname github.com --git-protocol https --web </dev/tty
+  gh auth login --hostname github.com --git-protocol https --web
+}
+
+# keep_sudo → asks for the Mac password if needed, then refreshes it in the
+# background until the installer ends. Call it again after Homebrew installed
+# something with admin rights: brew forgets the password every time it does.
+keep_sudo() {
+  if ! sudo -n true 2>/dev/null; then
+    info "Your Mac password is needed for the steps that use admin rights"
+    sudo -v || {
+      warn "No admin rights for now, you will be asked again later"
+      return 0
+    }
+  fi
+  [[ -n "${SUDO_KEEPER:-}" ]] && return 0
+  while kill -0 "$$" 2>/dev/null; do
+    sudo -n true
+    sleep 60
+  done &>/dev/null </dev/null &
+  SUDO_KEEPER=$!
+  disown "$SUDO_KEEPER"
+}
+
+# apple_signed_in → there is no command for this, so look for what a sign-in
+# leaves behind: the account linked to the user, or the store account's id.
+apple_signed_in() {
+  [[ "$(dscl . -read "/Users/$USER" RecordName 2>/dev/null)" == *com.apple.idms* ||
+    "$(defaults read com.apple.itunescloudd 2>/dev/null)" == *dsid* ]]
+}
+
+# load_nvm → puts nvm, and the Node it installed, on PATH
+load_nvm() {
+  local prefix
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  prefix="$(brew --prefix nvm 2>/dev/null || true)"
+  # shellcheck disable=SC1091 # installed by Homebrew, not part of this repo
+  [[ -n "$prefix" && -s "$prefix/nvm.sh" ]] && source "$prefix/nvm.sh"
+  return 0
+}
+
+# has_xcode → full Xcode, not just the Command Line Tools
+has_xcode() { xcodebuild -version &>/dev/null; }
+
+# ── Download helpers ──────────────────────────────────────────────────────────
+# fetch → curl that gives up when a server does not answer in 20 seconds or
+# sends less than 1 KB/s for a minute. Slow but moving downloads can finish.
+fetch() {
+  curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 --retry 2 "$@"
+}
+
+# install_mas <app name> <App Store id>
+# `mas` waits forever when nobody is signed in to the App Store, so it only runs
+# when somebody is, with a time limit in case the App Store asks for something.
+# Later apps are skipped once one ran out of time. Kept out of the Brewfile
+# because there it froze the whole install.
+install_mas() {
+  if [[ -d "$APPS_DIR/$1.app" ]]; then
+    success "Already installed: $1"
+    SKIPPED+=("$1")
+  elif [[ "$DRY_RUN" == true ]]; then
+    dry "mas install $2 ($1)"
+  elif [[ "${APP_STORE_OUT:-false}" == false ]] && apple_signed_in &&
+    timeout --foreground "${MAS_TIMEOUT:-180}" mas install "$2"; then
+    success "Installed: $1"
+    INSTALLED+=("$1")
+  else
+    # Timed out: don't wait again for the next app.
+    (($? != 124)) || APP_STORE_OUT=true
+    # mas runs itself again with sudo. That copy outlives the time limit and
+    # keeps the terminal in raw mode.
+    sudo -n pkill -f "mas install --force $2" 2>/dev/null || true
+    reset_tty
+    warn "$1 did not install. Sign in to the App Store, then: mas install $2"
+    ERRORS+=("$1: sign in to the App Store, then run: mas install $2")
+  fi
 }
 
 # ── Brew guard ────────────────────────────────────────────────────────────────
@@ -217,7 +298,9 @@ curl_install() {
 
   if [[ "$DRY_RUN" == false ]]; then
     info "Installing $name..."
-    curl -fsSL "$install_url" | bash || {
+    local script
+    # Downloaded in full first, so a dropped connection never runs half a script.
+    { script="$(fetch "$install_url")" && bash -c "$script"; } || {
       error "Failed to install $name"
       ERRORS+=("$name install failed")
       return 1
@@ -225,7 +308,7 @@ curl_install() {
     INSTALLED+=("$name")
     success "Installed: $name"
   else
-    dry "curl -fsSL $install_url | bash"
+    dry "download and run $install_url"
   fi
 }
 
@@ -302,6 +385,7 @@ npm_install() {
 
   if ! command -v npm &>/dev/null; then
     warn "npm not found — cannot install $name. Install Node.js first, then run: npm install -g $package"
+    ERRORS+=("$name not installed: npm not found")
     return 1
   fi
 

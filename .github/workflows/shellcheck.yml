@@ -28,7 +28,7 @@ jobs:
         run: |
           set -e
           shopt -s nullglob
-          files=(install.sh bin/*)
+          files=(install.sh install.d/*.sh bin/* bin/lib/*.sh)
           # Only check files that look like shell scripts (have a sh/bash shebang)
           targets=()
           for f in "${files[@]}"; do

@@ -12,6 +12,7 @@
 # not stored in this public repo.
 
 VAULT_DIR="${VAULT_DIR:-$HOME/.local/share/dotfiles/vault}"
+VAULT_REPLACE=false
 
 # vault_dest <vault path> → where the file belongs; fails if it has no fixed home
 vault_dest() {
@@ -83,21 +84,37 @@ vault_download() {
     fi
   done < <(tr '\n' '\0' <<<"$paths" | xargs -0 -n1 -P5 bash -c 'vault_get "$1"' _)
 
-  if ((failed > 0)); then
+  if ((failed == 0)); then
+    VAULT_COMPLETE=true
+  else
     ERRORS+=("secrets: $failed files did not download — re-run ./install.sh --only=secrets")
   fi
 }
 
-# Copies downloaded files into place. Asks before replacing a different file,
-# because a login on this Mac can be newer than the saved copy.
+# Asked at the start, and only until the first restore is complete. Fresh tools put
+# default configs in place, so a new Mac wants yes. On a Mac already in use, its
+# logins can be newer than the saved ones.
+ask_vault_replace() {
+  [[ -f "$VAULT_DIR/.restored" ]] && return 0
+  if prompt "Replace key and login files already on this Mac with the saved ones? (backups are kept)"; then
+    VAULT_REPLACE=true
+  fi
+}
+
+# Copies downloaded files into place. After the first restore, files already on
+# this Mac are kept, because a login here can be newer than the saved copy. To
+# restore everything again, delete $VAULT_DIR/.restored first.
 vault_place() {
-  local src rel dst placed=0
+  local src rel dst placed=0 kept=0
   while IFS= read -r src; do
     rel="${src#"$VAULT_DIR"/}"
     dst="$(vault_dest "$rel")" || continue
     cmp -s "$src" "$dst" && continue
     if [[ -e "$dst" ]]; then
-      prompt "Replace ${dst/#$HOME/~} with the saved copy? (a backup is kept)" || continue
+      if [[ "$VAULT_REPLACE" == false ]]; then
+        kept=$((kept + 1))
+        continue
+      fi
       mv "$dst" "$dst.bak.$(date +%Y%m%d_%H%M%S)"
     fi
     mkdir -p "$(dirname "$dst")"
@@ -108,7 +125,7 @@ vault_place() {
 
   [[ -d "$HOME/.ssh" ]] && chmod 700 "$HOME/.ssh"
   [[ -d "$HOME/.cli-proxy-api" ]] && chmod 700 "$HOME/.cli-proxy-api"
-  success "Placed $placed files"
+  success "Placed $placed files, kept $kept that differ from the saved copy"
   INSTALLED+=("secrets ($placed files)")
 }
 
@@ -134,8 +151,14 @@ mcp_login_names() {
     "$VAULT_DIR/agents/claude/mcp-servers.json" 2>/dev/null
 }
 
+# Runs last (see install.sh), because every sign-in waits for the user.
 sign_in_mcp_servers() {
   local names name
+  heading "MCP server sign-ins"
+  if [[ "$DRY_RUN" == true ]]; then
+    dry "claude mcp login for each saved server that uses the browser"
+    return 0
+  fi
   names="$(mcp_login_names)"
 
   if ! has_tty; then
@@ -145,8 +168,10 @@ sign_in_mcp_servers() {
 
   if [[ -n "$names" ]] && command -v claude &>/dev/null &&
     prompt "Sign in to these MCP servers now: ${names//$'\n'/, }?"; then
+    trap : INT # Ctrl+C skips one sign-in, not the rest
     for name in $names; do
-      claude mcp login "$name" </dev/tty || warn "$name: not signed in. Later: claude mcp login $name"
+      claude mcp login "$name" || warn "$name: not signed in. Later: claude mcp login $name"
+      reset_tty
     done
   fi
 
@@ -154,8 +179,34 @@ sign_in_mcp_servers() {
   if ! security find-generic-password -s envpilot-mcp-api-key -a "$USER" &>/dev/null &&
     prompt "Add an EnvPilot API key for OpenCode? (create one in the EnvPilot dashboard first)"; then
     # A bare -w makes `security` ask for the key, so it never shows up in `ps`.
-    security add-generic-password -s envpilot-mcp-api-key -a "$USER" -w </dev/tty ||
+    security add-generic-password -s envpilot-mcp-api-key -a "$USER" -w ||
       warn "EnvPilot API key not saved"
+  fi
+}
+
+# Signs in to EnvPilot and picks the project. Does nothing when both are done.
+link_envpilot() {
+  if ! command -v envpilot &>/dev/null; then
+    error "envpilot not found. Run the homebrew module first."
+    return 1
+  fi
+
+  # Skipped or failed at the start, and nobody is here now.
+  if [[ "${SIGN_INS_DONE:-false}" == true ]] &&
+    { [[ ! -f "$VAULT_DIR/.envpilot" ]] || ! envpilot whoami &>/dev/null; }; then
+    warn "Skipped: EnvPilot was not signed in at the start"
+    return 1
+  fi
+
+  if ! envpilot whoami &>/dev/null; then
+    envpilot login || return 1
+  fi
+
+  (umask 077 && mkdir -p "$VAULT_DIR")
+  chmod 700 "$VAULT_DIR"
+  if [[ ! -f "$VAULT_DIR/.envpilot" ]]; then
+    info "Pick the project that holds your keys, with environment: development"
+    (cd "$VAULT_DIR" && envpilot init) || return 1
   fi
 }
 
@@ -166,31 +217,14 @@ module_secrets() {
     dry "envpilot login, download the project to $VAULT_DIR, copy files into place"
     return 0
   fi
-  if ! command -v envpilot &>/dev/null; then
-    error "envpilot not found. Run the homebrew module first."
-    ERRORS+=("secrets: envpilot missing")
+  link_envpilot || {
+    ERRORS+=("secrets: keys and logins not restored, EnvPilot is not signed in")
     return 0
-  fi
-
-  if ! envpilot whoami &>/dev/null; then
-    envpilot login || {
-      ERRORS+=("secrets: EnvPilot login failed")
-      return 0
-    }
-  fi
-
-  (umask 077 && mkdir -p "$VAULT_DIR")
-  chmod 700 "$VAULT_DIR"
-  if [[ ! -f "$VAULT_DIR/.envpilot" ]]; then
-    info "Pick the project that holds your keys, with environment: development"
-    (cd "$VAULT_DIR" && envpilot init </dev/tty) || {
-      ERRORS+=("secrets: no EnvPilot project linked")
-      return 0
-    }
-  fi
+  }
 
   vault_download || return 0
   vault_place
+  [[ "${VAULT_COMPLETE:-false}" == true ]] && touch "$VAULT_DIR/.restored"
   restore_mcp_servers
 
   # cliproxy-hub reads its keys from .env; they are stored as variables.
@@ -204,6 +238,5 @@ module_secrets() {
   if brew list cliproxyapi &>/dev/null; then
     brew services restart cliproxyapi >/dev/null && success "cliproxyapi restarted"
   fi
-  sign_in_mcp_servers
   info "Files without a fixed home (Android keystores, …) are in ${VAULT_DIR/#$HOME/~}"
 }
