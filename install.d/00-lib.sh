@@ -8,13 +8,14 @@
 #   - Color variables (RED, GREEN, YELLOW, BLUE, CYAN, BOLD, DIM, RESET)
 #   - Logging:  info / success / warn / error / heading / dry
 #   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N)
-#   - link <src> <dst>              → idempotent symlink with backup
+#   - link <src> <dst>              → idempotent symlink; moves whatever is in the way aside
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
 #   - reset_tty                     → repairs the terminal after a sign-in
 #   - apple_signed_in               → true when an Apple account is signed in
 #   - keep_sudo                     → asks for the Mac password once and keeps it fresh
 #   - has_xcode                     → true when full Xcode is installed and selected
 #   - fetch <curl args...>          → curl that gives up on a stalled download
+#   - online / wait_online          → is there internet, wait up to 10 minutes for it
 #   - install_mas <name> <id>       → App Store install with a time limit
 #   - require_brew                  → exits if Homebrew is missing
 #   - brew_tap <tap>                → idempotent tap
@@ -81,36 +82,34 @@ link() {
     return 1
   fi
 
-  if [[ -L "$dst" ]]; then
-    local current_target
-    current_target="$(readlink "$dst")"
-    if [[ "$current_target" == "$src" ]]; then
-      success "Already linked: ${label}"
-      SKIPPED+=("$label (already correct)")
-      return 0
-    else
-      error "Conflict: ${label} → ${current_target}"
-      error "       Expected → ${src}"
-      error "       Run: rm \"${dst}\" and re-run."
-      ERRORS+=("Symlink conflict: $dst")
+  # The same file, also when a folder above it is the link: moving it aside
+  # would move the file in this repo.
+  if [[ "$dst" -ef "$src" ]]; then
+    success "Already linked: ${label}"
+    SKIPPED+=("$label (already correct)")
+    return 0
+  fi
+
+  # A file, a folder, or a link to somewhere else (-L also finds broken ones).
+  if [[ -e "$dst" || -L "$dst" ]]; then
+    local backup
+    backup="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
+    warn "Backing up ${label} → ${backup/#$HOME/$TILDE}"
+    if [[ "$DRY_RUN" == true ]]; then
+      dry "mv $dst $backup"
+    elif ! mv "$dst" "$backup"; then
+      error "Could not move ${label} aside, leaving it alone"
+      ERRORS+=("Not linked, could not move it aside: $label")
       return 1
     fi
   fi
 
-  if [[ -e "$dst" ]]; then
-    local backup
-    backup="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
-    warn "Backing up ${label} → ${backup/#$HOME/$TILDE}"
-    if [[ "$DRY_RUN" == false ]]; then
-      mv "$dst" "$backup"
-    else
-      dry "mv $dst $backup"
-    fi
-  fi
-
   if [[ "$DRY_RUN" == false ]]; then
-    mkdir -p "$(dirname "$dst")"
-    ln -sf "$src" "$dst"
+    if ! { mkdir -p "$(dirname "$dst")" && ln -s "$src" "$dst"; }; then
+      error "Could not link: ${label}"
+      ERRORS+=("Not linked: $label")
+      return 1
+    fi
     success "Linked: ${label}"
   else
     dry "ln -sf $src $dst"
@@ -181,6 +180,24 @@ has_xcode() { xcodebuild -version &>/dev/null; }
 # sends less than 1 KB/s for a minute. Slow but moving downloads can finish.
 fetch() {
   curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 --retry 2 "$@"
+}
+
+# online → can we reach GitHub? Nearly every download starts there.
+online() {
+  curl -fsSI --connect-timeout 10 --max-time 20 --retry 1 https://github.com &>/dev/null
+}
+
+# wait_online → gives a dropped connection up to 10 minutes to come back
+wait_online() {
+  local try
+  online && return 0
+  info "No internet. Waiting up to 10 minutes for it..."
+  for ((try = 0; try < 20; try++)); do
+    sleep 30
+    online && return 0
+  done
+  warn "Still no internet"
+  return 1
 }
 
 # install_mas <app name> <App Store id>

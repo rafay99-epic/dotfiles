@@ -47,6 +47,9 @@ install.sh \- modular installer for Prometheus Dotfiles
 sets up a whole Mac in one run. It asks its questions and sign-ins first, then
 installs everything without stopping, and opens the MCP sign-in pages at the end.
 .PP
+It stops before changing anything if there is no internet or not enough free
+disk space. A part that fails is tried once more before the summary.
+.PP
 It stops if no Apple account is signed in. Run it again after signing in, or
 after anything failed: it continues with the parts that are not done. Finished
 parts are skipped, and logins already on the
@@ -81,6 +84,8 @@ A normal run does all of these.
 Dotfile symlinks
 .RB ( ~/.zshrc ", " ~/.zprofile ", " ~/.config/* ", " ~/.local/bin/* ,
 fish functions, Spaceman config).
+Whatever is in the way is renamed to
+.IR <name>.bak.<date> .
 .TP
 .B homebrew
 Homebrew install + Brewfile bundle (every package, app and font), Node.js

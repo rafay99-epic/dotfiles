@@ -161,12 +161,14 @@ each_app() {
 module_apps() {
   heading "Apps outside Homebrew"
 
-  # Started by start_app_downloads, before Homebrew. A failed one is reported below.
+  # Started before Homebrew, except on the second try. A failed one is reported below.
+  [[ -n "${APP_DOWNLOADS:-}" ]] || start_app_downloads
   # Only these: a bare `wait` would also wait for keep_sudo, which never ends.
   ((${#APP_DOWNLOAD_PIDS[@]} == 0)) || wait "${APP_DOWNLOAD_PIDS[@]}"
   APP_DOWNLOAD_PIDS=()
   each_app install_app
   rm -rf "$APP_DOWNLOADS"
+  APP_DOWNLOADS=""
   install_facepilot
 
   heading "AI and mobile CLIs"

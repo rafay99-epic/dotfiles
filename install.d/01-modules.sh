@@ -14,6 +14,7 @@ MODULES=(homebrew apps secrets symlinks shells agents mobile macos)
 ONLY=""   # comma-separated names; empty = all
 PROGRESS_FILE="$HOME/.local/state/dotfiles/progress"
 RESUME=false
+FAILED=()   # modules that added errors in this run
 
 # selected <name>   → true when the module is part of this run
 # is_done <name>    → true when an earlier, unfinished run completed it
@@ -44,14 +45,35 @@ start_progress() {
 
 mark_done() { [[ "$RESUME" == false ]] || is_done "$1" || echo "$1" >>"$PROGRESS_FILE"; }
 
-# run_module <name> → runs module_<name>, and marks it done if it added no errors
+# run_module <name> → runs module_<name>, and marks it done if it added no errors,
+# or adds it to FAILED
 run_module() {
   local errors_before="${#ERRORS[@]}"
   # The Dock pins apps that earlier modules install, so macos has to run again
   # when any of them failed.
   [[ "$1" != macos ]] || errors_before=0
   "module_$1"
-  ((${#ERRORS[@]} > errors_before)) || mark_done "$1"
+  if ((${#ERRORS[@]} > errors_before)); then FAILED+=("$1"); else mark_done "$1"; fi
+}
+
+# retry_failed → runs the failed modules once more, because most failures are a
+# download that broke off. Their errors are dropped first: whatever is still wrong
+# is reported again. Nothing asks for a sign-in here, SIGN_INS_DONE is set.
+retry_failed() {
+  local name again skipped
+  [[ "$DRY_RUN" == false ]] && ((${#FAILED[@]} > 0)) || return 0
+  again=("${FAILED[@]}")
+  skipped=(${SKIPPED[@]+"${SKIPPED[@]}"})
+
+  heading "Trying again: $(IFS=' '; echo "${again[*]}")"
+  for name in "${ERRORS[@]}"; do echo "    • $name"; done
+  wait_online || return 0
+
+  ERRORS=()
+  FAILED=()
+  for name in "${again[@]}"; do run_module "$name"; done
+  # Or the summary says "already up to date" for what this run installed.
+  SKIPPED=(${skipped[@]+"${skipped[@]}"})
 }
 
 # set_only <a,b,c> → checks the names and saves them; exits on an unknown one

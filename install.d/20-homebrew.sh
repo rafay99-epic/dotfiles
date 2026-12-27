@@ -122,7 +122,10 @@ install_homebrew() {
 # user is still at the keyboard. [signin]: tools the sign-ins need. [password]:
 # apps that ask for the Mac password.
 brew_tagged() {
-  grep -F "[$1]" "$DOTFILES/Brewfile" | brew bundle --file=- ||
+  local packages
+  packages="$(grep -F "[$1]" "$DOTFILES/Brewfile")"
+  # Twice: without these tools the sign-ins can't happen, and nobody is here later.
+  brew bundle --file=- <<<"$packages" || brew bundle --file=- <<<"$packages" ||
     warn "Some of the first packages failed, they are tried again below"
 }
 
