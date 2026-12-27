@@ -101,6 +101,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - `retry_failed` runs every module that added errors once more, before `macos`. So a module must work when it runs twice in one run, and must not keep state from the first try.
 - `10-prereqs.sh` stops when there is no internet or too little disk space. `needed_gb` holds the sizes, measured on a finished Mac. Update them when something big is added or dropped.
 - `link` moves whatever is in the way to `<name>.bak.<date>`, links included.
+- `notify_user` tells the user once per run that it is done, has a question or stopped. `prompt` calls it by itself. `install.sh` owns the `EXIT` and `INT` traps, so don't set them in a module.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
 - `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out, the later ones are skipped, or Xcode would wait two hours.

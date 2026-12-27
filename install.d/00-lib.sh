@@ -8,6 +8,7 @@
 #   - Color variables (RED, GREEN, YELLOW, BLUE, CYAN, BOLD, DIM, RESET)
 #   - Logging:  info / success / warn / error / heading / dry
 #   - prompt "Question?"           → Y/N (returns 0 for Y, 1 for N)
+#   - notify_user <text>            → sound and window, for when you walked away
 #   - link <src> <dst>              → idempotent symlink; moves whatever is in the way aside
 #   - has_tty / ensure_gh           → interactive check, GitHub sign-in
 #   - reset_tty                     → repairs the terminal after a sign-in
@@ -56,6 +57,27 @@ error()   { echo -e "  ${RED}✗${RESET}  $*"; }
 heading() { echo -e "\n${BOLD}${CYAN}▸  $*${RESET}"; echo -e "  ${CYAN}$(printf '%.0s─' {1..40})${RESET}"; }
 dry()     { echo -e "  ${YELLOW}(dry)${RESET} $*"; }
 
+# ── Notification ──────────────────────────────────────────────────────────────
+# notify_user <text> → plays a sound and shows a window until you click OK. Not a
+# notification banner: a new Mac hides those until you allow them. Once per run,
+# and only after the sign-ins, when the run was long enough to walk away from.
+NOTIFIED=false
+notify_user() {
+  [[ "$DRY_RUN" == false && "$NOTIFIED" == false && "${SIGN_INS_DONE:-false}" == true ]] || return 0
+  ((SECONDS > 120)) && has_tty || return 0
+  NOTIFIED=true
+  osascript -l JavaScript -e '
+    ObjC.import("AppKit");
+    function run([text]) {
+      $.NSSound.soundNamed("Glass").play;
+      $.NSApplication.sharedApplication.activateIgnoringOtherApps(true);
+      const app = Application.currentApplication();
+      app.includeStandardAdditions = true;
+      app.displayDialog(text, { withTitle: "Dotfiles", buttons: ["OK"], defaultButton: "OK" });
+    }' "$1" &>/dev/null </dev/null &
+  disown "$!"
+}
+
 # ── Prompt helper ─────────────────────────────────────────────────────────────
 # prompt "Question?" → returns 0 for yes, 1 for no. Enter means yes.
 # Only for the start and the end of the install, never in the middle.
@@ -63,6 +85,7 @@ prompt() {
   local question="$1"
   local answer
 
+  notify_user "Almost done. The installer has a question for you in the terminal."
   reset_tty
   echo -en "\n  ${BOLD}${BLUE}?${RESET}  ${BOLD}$question${RESET} [Y/n] "
   read -r answer </dev/tty 2>/dev/null || answer="y"

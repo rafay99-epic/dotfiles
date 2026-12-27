@@ -118,6 +118,17 @@ fi
 source "$DOTFILES/install.d/15-signin.sh"
 module_signin
 
+# From here on nobody is watching, so say so when the script stops halfway.
+FINISHED=false
+on_exit() {
+  local code=$?
+  [[ -z "${APP_DOWNLOADS:-}" ]] || stop_app_downloads
+  [[ "$FINISHED" == true || "$code" == 130 ]] ||
+    notify_user "The installer stopped before it was done. The terminal shows why."
+}
+trap on_exit EXIT
+trap 'exit 130' INT
+
 # npm is needed below, also when the homebrew part was done by an earlier run.
 [[ "$DRY_RUN" == true ]] || load_nvm
 
@@ -184,6 +195,7 @@ fi
 # =============================================================================
 # Summary
 # =============================================================================
+FINISHED=true
 heading "Summary"
 echo ""
 
@@ -211,8 +223,11 @@ if [[ ${#ERRORS[@]} -gt 0 ]]; then
   echo ""
   echo -e "${RED}${BOLD}Setup is not finished. Fix the above, then run this again: ${DOTFILES/#$HOME/$TILDE}/install.sh${RESET}"
   echo "It skips the parts that are done."
+  notify_user "Setup is not finished: ${#ERRORS[@]} left to fix. The terminal shows what to do."
   exit 1
 fi
+
+notify_user "Your Mac is set up. Open a new terminal, and log out and back in."
 
 # Everything worked, so the next run starts from the beginning.
 [[ "$RESUME" == false ]] || rm -f "$PROGRESS_FILE"

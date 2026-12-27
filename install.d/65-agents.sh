@@ -3,8 +3,8 @@
 # install.d/65-agents.sh — Point every AI agent at the shared loadout repo
 # =============================================================================
 # Clones the private loadout repo (skills and AGENTS.md) and links it into each
-# agent's config folder, then starts loadout's watcher so new skills link
-# themselves.
+# agent's config folder, checks the links, then starts loadout's background
+# process, which links new skills by itself and comes back at every login.
 
 module_agents() {
   heading "AI agents (loadout)"
@@ -34,5 +34,7 @@ module_agents() {
   link "$repo/AGENTS.md" "$HOME/.claude/CLAUDE.md"
   link "$repo/AGENTS.md" "$HOME/.commandcode/CLAUDE.md"
   link "$repo/AGENTS.md" "$HOME/AGENTS.md"
+  # Before `watch`, which rebuilds the links in the background.
+  "$repo/bin/loadout" doctor || ERRORS+=("loadout: some links are wrong, run: loadout doctor")
   "$repo/bin/loadout" watch || ERRORS+=("loadout watcher failed to start")
 }

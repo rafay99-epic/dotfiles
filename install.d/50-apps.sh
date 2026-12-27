@@ -71,12 +71,10 @@ download_app() {
 start_app_downloads() {
   APP_DOWNLOADS="$(mktemp -d)"
   APP_DOWNLOAD_PIDS=()
-  # Background jobs ignore Ctrl+C, so stop them here when the script ends.
-  trap stop_app_downloads EXIT
-  trap 'exit 130' INT
   each_app download_app
 }
 
+# stop_app_downloads → called when the script ends: background jobs ignore Ctrl+C
 stop_app_downloads() {
   local pid
   for pid in ${APP_DOWNLOAD_PIDS[@]+"${APP_DOWNLOAD_PIDS[@]}"}; do

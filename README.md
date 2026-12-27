@@ -75,7 +75,7 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 ## Fresh Mac
 
-Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between. It first checks that you are online and have enough free space, about 75 GB on a new Mac.
+Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between. A sound and a window tell you when it is done or needs you. It first checks that you are online and have enough free space, about 75 GB on a new Mac.
 
 1. **You:** the four questions, GitHub and EnvPilot sign-ins, then your Mac password. If your Apple account is not signed in, the installer opens the App Store and stops. Sign in and run it again.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
