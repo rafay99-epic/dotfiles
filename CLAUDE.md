@@ -101,6 +101,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - `retry_failed` runs every module that added errors once more, before `macos`. So a module must work when it runs twice in one run, and must not keep state from the first try.
 - `10-prereqs.sh` stops when there is no internet or too little disk space. `needed_gb` holds the sizes, measured on a finished Mac. Update them when something big is added or dropped.
 - `link` moves whatever is in the way to `<name>.bak.<date>`, links included.
+- `notify_user` tells the user once per run that it is done, has a question or stopped. `prompt` calls it by itself. `install.sh` owns the `EXIT` and `INT` traps, so don't set them in a module.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
 - `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out, the later ones are skipped, or Xcode would wait two hours.
@@ -145,11 +146,11 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 ### Script & config quality standards (CI-enforced)
 Any new or modified shell script or Brewfile must pass these checks **before commit**. The same checks run on every push/PR via `.github/workflows/{shellcheck,brewfile-check}.yml`, and a red CI on `main` is treated as a release blocker.
 
-`.github/workflows/install-test.yml` runs the real installer on an emptied macOS 27 runner, every Monday and on PRs that touch the installer or the Brewfile. Nobody is signed in there, so the parts that need an account fail. It knows those by the text of their `ERRORS` entry: change the text in both places.
+After changing the installer, run `./tests/installer.sh` on a Mac. It takes seconds and installs nothing. Don't run the installer on GitHub Actions: its Macs have too little disk space and no accounts. A real install is tested in a virtual machine.
 
 - **Shell scripts** (`install.sh`, `install.d/`, anything in `bin/`):
   ```bash
-  shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
+  shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh tests/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
   ```
   Must exit 0. `-S style` means warnings and info-level findings also fail — not just errors. Use inline `# shellcheck disable=SCxxxx` **only** with a short comment justifying *why* the lint is wrong (e.g. tilde-as-display-label in `install.sh:930`).
 - **Brewfile**:
