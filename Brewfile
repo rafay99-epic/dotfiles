@@ -115,6 +115,8 @@ cask "vorssaint"
 cask "ghostty"
 cask "t3-code@nightly"
 cask "visual-studio-code"
+vscode "enkia.tokyo-night"          # theme, set in vscode/settings.json
+vscode "yusifaliyevpro.vscicons"    # file icons, set in vscode/settings.json
 vscode "envpilot.envpilot"
 vscode "bradlc.vscode-tailwindcss"
 vscode "dbaeumer.vscode-eslint"
@@ -122,8 +124,7 @@ vscode "esbenp.prettier-vscode"
 vscode "biomejs.biome"
 vscode "oxc.oxc-vscode"
 vscode "ecmel.vscode-html-css"
-vscode "formulahendry.auto-rename-tag"
-vscode "dsznajder.es7-react-js-snippets"
+vscode "r5n.es-js-snippets"
 vscode "yoavbls.pretty-ts-errors"
 vscode "usernamehw.errorlens"
 vscode "astro-build.astro-vscode"
@@ -161,4 +162,5 @@ cask "obs"
 
 # ── Fonts ───────────────────────────────────────────────────────────────────
 cask "font-hack"
+cask "font-hack-nerd-font"          # VS Code and Cursor
 cask "font-jetbrains-mono-nerd-font"

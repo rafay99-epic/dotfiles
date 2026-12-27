@@ -163,6 +163,12 @@ if should_run shells; then
   run_module shells
 fi
 
+if should_run editors; then
+  # shellcheck source=install.d/62-editors.sh
+  source "$DOTFILES/install.d/62-editors.sh"
+  run_module editors
+fi
+
 if should_run agents; then
   # shellcheck source=install.d/65-agents.sh
   source "$DOTFILES/install.d/65-agents.sh"

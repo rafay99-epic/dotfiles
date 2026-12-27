@@ -42,10 +42,20 @@ jobs:
             exit 1
           fi
 
-      - name: Every VS Code extension still exists
+      - name: Every VS Code extension still exists and is maintained
         run: |
           set -euo pipefail
           # shellcheck disable=SC2016 # $1 belongs to the bash that xargs starts
           brew bundle list --vscode --file=Brewfile | xargs -n1 -P8 bash -c '
-            curl -fsS --retry 3 -o /dev/null "https://marketplace.visualstudio.com/items?itemName=$1" ||
-              { echo "::error::Not in the marketplace: $1"; exit 1; }' _
+            page="$(curl -fsS --retry 3 "https://marketplace.visualstudio.com/items?itemName=$1")" ||
+              { echo "::error::Not in the marketplace: $1"; exit 1; }
+            # Some authors only write it in the title.
+            ! grep -qi "og:title. content=.[^>]*deprecated" <<<"$page" ||
+              { echo "::error::Deprecated by its author: $1"; exit 1; }' _
+          # The list VS Code itself uses.
+          deprecated="$(curl -fsS --retry 3 https://main.vscode-cdn.net/extensions/marketplace.json |
+            jq -r '.deprecated | keys[]' | grep -ixF -f <(brew bundle list --vscode --file=Brewfile) || true)"
+          if [[ -n "$deprecated" ]]; then
+            echo "::error::Deprecated in VS Code: ${deprecated//$'\n'/, }"
+            exit 1
+          fi

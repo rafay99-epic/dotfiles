@@ -1,0 +1,20 @@
+// Only what differs from the defaults on a Mac.
+[
+  // Show or hide the file explorer
+  {
+    "key": "cmd+e",
+    "command": "workbench.view.explorer",
+    "when": "!explorerViewletVisible"
+  },
+  {
+    "key": "cmd+e",
+    "command": "workbench.action.closeSidebar",
+    "when": "explorerViewletVisible"
+  },
+  // Duplicate the line or selection
+  {
+    "key": "cmd+d",
+    "command": "editor.action.copyLinesDownAction",
+    "when": "editorTextFocus"
+  }
+]

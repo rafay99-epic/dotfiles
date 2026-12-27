@@ -44,6 +44,7 @@ dotfiles/
 ├── bin/lib/dotfiles-config.sh        # shared loader; defines all config vars + defaults
 ├── lsd/                        # better-ls config
 ├── spaceman/config.toml        # tiling WM rules (symlinked to ~/Library/Application Support/Spaceman/)
+├── vscode/                     # settings and keys for VS Code and Cursor
 ├── starship/                   # prompt config
 ├── zsh/
 │   ├── .zshrc                  # interactive shell config
@@ -63,6 +64,7 @@ dotfiles/
 │   ├── 55-secrets.sh           # Restores keys and logins from EnvPilot
 │   ├── 58-mobile.sh            # Xcode, Flutter (fvx), Android SDK + emulators, iOS simulator
 │   ├── 60-symlinks.sh          # All `link` calls — the heart of dotfiles management
+│   ├── 62-editors.sh           # VS Code and Cursor: settings, keys, Cursor's extensions
 │   ├── 65-agents.sh            # Clones loadout, links skills + AGENTS.md into every AI agent
 │   └── 80-macos.sh             # Mac name, firewall, trackpad, Dock, Finder, …
 ├── macos/
@@ -115,6 +117,12 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - It also merges the saved MCP servers into `~/.claude.json` and runs `claude mcp login` for the ones that use a browser login.
 - The project is picked in EnvPilot's prompt. Don't write its name in this repo: the repo is public.
 - The first restore asks once whether to replace files already on the Mac. After it, `$VAULT_DIR/.restored` exists and existing files are kept, because their logins can be newer.
+
+### VS Code and Cursor
+- Both use `vscode/`. `62-editors.sh` merges `settings.json` into each editor's own file and does not link it: extensions save things like database connections there, and this repo is public. Our values win, other settings stay. `keybindings.json` is a link.
+- `settings.json` has to stay plain JSON without comments, because `jq` reads it.
+- Cursor's app and cask are called Grok Build. Its command (`cursor`) and settings folder (`Cursor`) kept their names.
+- Extensions go in the Brewfile. Homebrew installs them in VS Code only, so `62-editors.sh` installs them in Cursor. CI fails when one is deprecated: replace it with the one its page names, after checking who publishes that.
 
 ### Atuin (shell history)
 - Configured in `atuin/config.toml`, symlinked by `install.sh` to `~/.config/atuin/config.toml`.
