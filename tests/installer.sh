@@ -7,6 +7,8 @@
 #
 # Uses /bin/bash on purpose: bash 3.2 is all a new Mac has.
 
+# shellcheck disable=SC2030,SC2031 # each test changes its settings only for itself
+
 set -uo pipefail
 IFS=$'\n\t'
 
