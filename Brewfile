@@ -33,7 +33,6 @@ brew "zsh-history-substring-search" # fzf-tab has no formula: install.d/40-shell
 # ── CLI tools ───────────────────────────────────────────────────────────────
 brew "bat"
 brew "eza"
-brew "lsd"
 brew "jq"
 brew "ripgrep"
 brew "gh"                           # [signin] GitHub sign-in

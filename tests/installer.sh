@@ -7,6 +7,8 @@
 #
 # Uses /bin/bash on purpose: bash 3.2 is all a new Mac has.
 
+# shellcheck disable=SC2030,SC2031 # each test changes its settings only for itself
+
 set -uo pipefail
 IFS=$'\n\t'
 
@@ -273,6 +275,144 @@ touch "$TMP/unhealthy"
 agents
 [[ "${ERRORS[*]}" == *"run: loadout doctor"* ]]
 result "loadout: reports wrong links"
+
+# ── a second try must not hide a failure ─────────────────────────────────────
+(
+  setup
+  source "$REPO/install.d/50-apps.sh"
+  APPS_DIR="$TMP/apps" APP_DOWNLOADS="$TMP/downloads"
+  mkdir -p "$APPS_DIR" "$APP_DOWNLOADS" "$TMP/Some.app/Contents"
+  echo x >"$TMP/Some.app/Contents/x"
+  ditto -c -k --keepParent "$TMP/Some.app" "$APP_DOWNLOADS/Some"
+  codesign() { echo "TeamIdentifier=TEAM"; }
+  spctl() { true; }
+  # Breaks off halfway through the copy, not while unpacking.
+  ditto() { if [[ "$1" == -x ]]; then command ditto "$@"; else mkdir -p "$2/Contents"; false; fi; }
+  install_app Some TEAM &>/dev/null
+  [[ ${#ERRORS[@]} -eq 1 && -z "$(ls -A "$APPS_DIR")" ]]
+)
+result "apps: a copy that breaks off leaves nothing behind"
+
+(
+  setup
+  source "$REPO/install.d/58-mobile.sh"
+  fvx() {
+    case "$1" in
+      install) mkdir -p "$HOME/.flutter-sdk/$2/flutter/bin" && install -m 755 /dev/null "$HOME/.flutter-sdk/$2/flutter/bin/flutter" ;;
+      default) false ;;
+    esac
+  }
+  mobile_flutter &>/dev/null
+  ERRORS=()
+  mobile_flutter &>/dev/null
+  [[ ${#ERRORS[@]} -eq 1 ]]
+)
+result "mobile: Flutter without a default version is not done"
+
+nvm_sh=/opt/homebrew/opt/nvm/nvm.sh
+if [[ -s "$nvm_sh" ]]; then
+  # What a Node download that broke off leaves: the name of the version.
+  mkdir -p "$TMP/nvm/alias/lts"
+  echo lts/krypton >"$TMP/nvm/alias/lts/*"
+  echo v24.99.0 >"$TMP/nvm/alias/lts/krypton"
+  # shellcheck disable=SC2016 # expanded by the shell that runs it
+  [[ "$(NVM_DIR="$TMP/nvm" /bin/bash -c '. "$1" --no-use; nvm version "lts/*"' _ "$nvm_sh")" != v* ]]
+  result "homebrew: a Node that did not finish downloading is not done"
+fi
+
+# ── keys and answers ─────────────────────────────────────────────────────────
+(
+  setup
+  VAULT_DIR="$TMP/keys"
+  source "$REPO/install.d/55-secrets.sh"
+  VAULT_REPLACE=true VAULT_COMPLETE=true
+  mkdir -p "$VAULT_DIR/ssh" "$HOME/.ssh"
+  echo new >"$VAULT_DIR/ssh/id"
+  echo old >"$HOME/.ssh/id"
+  install() { false; }
+  vault_place &>/dev/null
+  [[ "$(cat "$HOME/.ssh/id")" == old && ${#ERRORS[@]} -eq 1 && "$VAULT_COMPLETE" == false ]] || exit 1
+  unset -f install
+  vault_place &>/dev/null
+  [[ "$(cat "$HOME/.ssh/id")" == new && "$(cat "$HOME"/.ssh/id.bak.*)" == old && "$(stat -f %Lp "$HOME/.ssh/id")" == 600 ]]
+)
+result "secrets: a key that can't be copied is reported, and the old one stays"
+
+# answer <code folder> → what the wizard saves for it
+answer() {
+  (
+    setup
+    source "$REPO/install.d/05-configure.sh"
+    has_tty() { true; }
+    rm -f "$HOME/.config/dotfiles/local.env"
+    module_configure <<<"$1"$'\nJo # Smith\njo@example.com\n\n' &>/dev/null
+    unset CODE_DIR
+    # shellcheck disable=SC1091 # written by the line above
+    source "$HOME/.config/dotfiles/local.env"
+    echo "$CODE_DIR"
+  )
+}
+# shellcheck disable=SC2088 # typed by the user, so it arrives like this
+[[ "$(answer '~/My Projects')" == "$HOME/My Projects" && "$(answer Work)" == "$HOME/Work" && "$(answer /tmp/x)" == /tmp/x ]]
+result "configure: understands ~ and a plain folder name"
+
+git config --file "$HOME/.gitconfig.local" user.signingkey ABC
+answer /tmp/x >/dev/null
+[[ "$(git config --file "$HOME/.gitconfig.local" user.signingkey)" == ABC &&
+  "$(git config --file "$HOME/.gitconfig.local" user.name)" == "Jo # Smith" ]]
+result "configure: keeps the rest of ~/.gitconfig.local"
+
+! (setup; set_only "") >/dev/null && ! (setup; set_only nope) >/dev/null && (setup; set_only apps,macos)
+result "--only: needs the name of a part"
+
+(
+  setup
+  source "$REPO/install.d/80-macos.sh"
+  defaults() { [[ "$*" != *tapBehavior* ]]; }
+  set_trackpad >/dev/null
+  [[ "${ERRORS[*]}" == "macos: could not set com.apple.mouse.tapBehavior com.apple.mouse.tapBehavior" ]]
+)
+result "macos: names the setting that failed"
+
+# ── scripts from the internet ────────────────────────────────────────────────
+without_sudo bash -c 'exit 7'
+[[ $? -eq 7 ]] && [[ "$(without_sudo echo "two words")" == "two words" ]]
+result "without_sudo: passes on the output and the exit code"
+# In a real terminal: the command must not have it, because sudo's password is
+# remembered for the terminal.
+# shellcheck disable=SC2016 # expanded by the shell that runs it
+script -q /dev/null /bin/bash -c '
+  source "$0/install.d/00-lib.sh"
+  : </dev/tty && echo outside-has-it
+  without_sudo bash -c ": </dev/tty" 2>/dev/null || echo inside-has-not' "$REPO" </dev/null >"$TMP/out" 2>&1
+grep -q outside-has-it "$TMP/out" && grep -q inside-has-not "$TMP/out"
+result "without_sudo: runs outside the terminal session"
+
+# ── daily tools ──────────────────────────────────────────────────────────────
+mkdir -p "$HOME/work/a/node_modules/b/node_modules" "$HOME/.nvm/lib/node_modules" "$HOME/Library/x/node_modules"
+(cd "$HOME" && PATH=/usr/bin:/bin /bin/bash "$REPO/bin/clean-node-modules" -y) >"$TMP/out" 2>&1
+[[ ! -e "$HOME/work/a/node_modules" && -d "$HOME/.nvm/lib/node_modules" && -d "$HOME/Library/x/node_modules" ]]
+result "clean-node-modules: works on bash 3.2, and keeps npm's own"
+
+mkdir -p "$TMP/c++ (x)"
+printf 'a\nb\n' >"$TMP/c++ (x)/a.js"
+[[ "$(cd "$TMP/c++ (x)" && "$REPO/bin/bigfiles" | grep 'a\.js')" =~ 2[[:space:]]+a\.js$ ]] &&
+  [[ "$("$REPO/bin/bigfiles" -n 2>&1)" == "Error: -n needs a value" ]]
+result "bigfiles: odd folder names and a missing value"
+
+# In a repo of its own, with this repo's Git settings.
+(
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$TMP/gitconfig"
+  sed 's/^    pager .*//' "$REPO/git/.gitconfig" >"$GIT_CONFIG_GLOBAL"
+  git config --global user.name t && git config --global user.email t@example.com
+  git init -q "$TMP/origin" && cd "$TMP/origin" || exit
+  git commit -q --allow-empty -m one
+  git clone -q "$TMP/origin" "$TMP/clone" && cd "$TMP/clone" || exit
+  git branch merged && git switch -q -c feature && git tag mine
+  git cleanup && git fetch -q
+  [[ "$(git branch --format='%(refname:short)' | tr '\n' ' ')" == "feature main " && "$(git tag)" == mine ]]
+) &>/dev/null
+result "git: cleanup keeps main and the current branch, fetch keeps your tags"
 
 echo ""
 if ((FAILURES > 0)); then

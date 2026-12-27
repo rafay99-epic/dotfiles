@@ -21,6 +21,24 @@ DOCK_APPS=(
   "SQLPilot"
 )
 
+# pref <defaults arguments> → `defaults`, and remembers a setting that failed
+# applied <text> → ends a group of them: success, or an error naming those
+PREF_FAILED=""
+pref() {
+  defaults "$@" && return 0
+  [[ "$1" != -currentHost ]] || shift
+  PREF_FAILED+=" $3"
+}
+applied() {
+  if [[ -z "$PREF_FAILED" ]]; then
+    success "$1"
+  else
+    error "Could not set:$PREF_FAILED"
+    ERRORS+=("macos: could not set$PREF_FAILED")
+    PREF_FAILED=""
+  fi
+}
+
 # pin_dock_apps → replaces the Dock's pinned apps with DOCK_APPS.
 # Saves the old Dock settings first, and changes nothing if that fails.
 pin_dock_apps() {
@@ -43,8 +61,8 @@ pin_dock_apps() {
     ERRORS+=("macos: Dock apps not pinned, backup failed")
     return 0
   fi
-  defaults write com.apple.dock persistent-apps -array "${tiles[@]}"
-  success "Dock: pinned ${#tiles[@]} apps (old Dock saved to ${backup/#$HOME/~})"
+  pref write com.apple.dock persistent-apps -array "${tiles[@]}"
+  applied "Dock: pinned ${#tiles[@]} apps (old Dock saved to ${backup/#$HOME/~})"
 }
 
 # Every Spotlight category except apps (System.applications).
@@ -107,22 +125,22 @@ set_trackpad() {
   local domain
   # The built-in trackpad, then a Bluetooth one.
   for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
-    defaults write "$domain" Clicking -bool true
-    defaults write "$domain" TrackpadThreeFingerDrag -bool false
-    defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 2
-    defaults write "$domain" TrackpadFourFingerVertSwipeGesture -int 2
+    pref write "$domain" Clicking -bool true
+    pref write "$domain" TrackpadThreeFingerDrag -bool false
+    pref write "$domain" TrackpadThreeFingerVertSwipeGesture -int 2
+    pref write "$domain" TrackpadFourFingerVertSwipeGesture -int 2
   done
-  defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-  defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-  defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerDragGesture -bool false
-  defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerVertSwipeGesture -int 2
-  defaults -currentHost write NSGlobalDomain com.apple.trackpad.fourFingerVertSwipeGesture -int 2
-  defaults write com.apple.dock showMissionControlGestureEnabled -bool true
-  defaults write com.apple.dock showAppExposeGestureEnabled -bool true
+  pref write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+  pref -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+  pref -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerDragGesture -bool false
+  pref -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerVertSwipeGesture -int 2
+  pref -currentHost write NSGlobalDomain com.apple.trackpad.fourFingerVertSwipeGesture -int 2
+  pref write com.apple.dock showMissionControlGestureEnabled -bool true
+  pref write com.apple.dock showAppExposeGestureEnabled -bool true
   # Pointer and scroll speed
-  defaults write NSGlobalDomain com.apple.trackpad.scaling -float 2.5
-  defaults write NSGlobalDomain com.apple.trackpad.scrolling -float 0.4412
-  success "Trackpad: tap to click, three fingers up for Mission Control, four down for app windows, faster pointer"
+  pref write NSGlobalDomain com.apple.trackpad.scaling -float 2.5
+  pref write NSGlobalDomain com.apple.trackpad.scrolling -float 0.4412
+  applied "Trackpad: tap to click, three fingers up for Mission Control, four down for app windows, faster pointer"
 }
 
 # apple_intelligence_off → opens the profile that turns Apple Intelligence off.
@@ -154,96 +172,96 @@ module_macos() {
   set_trackpad
 
   # ── Appearance and windows ──────────────────────────────────────────────
-  defaults write NSGlobalDomain AppleInterfaceStyle -string Dark
-  defaults write NSGlobalDomain AppleIconAppearanceTheme -string RegularDark
+  pref write NSGlobalDomain AppleInterfaceStyle -string Dark
+  pref write NSGlobalDomain AppleIconAppearanceTheme -string RegularDark
   # Spaceman and Rectangle place the windows, so macOS's own tiling is off.
-  defaults write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
-  defaults write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
-  defaults write com.apple.WindowManager EnableTilingOptionAccelerator -bool false
-  defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false
-  success "Dark mode, and no built-in window tiling"
+  pref write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
+  pref write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
+  pref write com.apple.WindowManager EnableTilingOptionAccelerator -bool false
+  pref write com.apple.WindowManager EnableTiledWindowMargins -bool false
+  applied "Dark mode, and no built-in window tiling"
 
   # ── Dock and Mission Control ────────────────────────────────────────────
-  defaults write com.apple.dock autohide -bool true
-  defaults write com.apple.dock autohide-delay -float 0
+  pref write com.apple.dock autohide -bool true
+  pref write com.apple.dock autohide-delay -float 0
   # Slide animation length in seconds (0 = instant)
-  defaults write com.apple.dock autohide-time-modifier -float 0.15
-  defaults write com.apple.dock show-recents -bool false
-  defaults write com.apple.dock tilesize -int 55
-  defaults write com.apple.dock magnification -bool true
-  defaults write com.apple.dock largesize -int 41
-  defaults write com.apple.dock mineffect -string scale
+  pref write com.apple.dock autohide-time-modifier -float 0.15
+  pref write com.apple.dock show-recents -bool false
+  pref write com.apple.dock tilesize -int 55
+  pref write com.apple.dock magnification -bool true
+  pref write com.apple.dock largesize -int 41
+  pref write com.apple.dock mineffect -string scale
   # Keep Spaces in a fixed order
-  defaults write com.apple.dock mru-spaces -bool false
+  pref write com.apple.dock mru-spaces -bool false
   # Hot corner, top right: 13 = Lock Screen, 1048576 = only while Cmd is held
-  defaults write com.apple.dock wvous-tr-corner -int 13
-  defaults write com.apple.dock wvous-tr-modifier -int 1048576
-  success "Dock: fast auto-hide, no recent apps. Cmd + top-right corner locks the screen"
+  pref write com.apple.dock wvous-tr-corner -int 13
+  pref write com.apple.dock wvous-tr-modifier -int 1048576
+  applied "Dock: fast auto-hide, no recent apps. Cmd + top-right corner locks the screen"
   pin_dock_apps
 
   # ── Finder ──────────────────────────────────────────────────────────────
-  defaults write com.apple.finder ShowPathbar -bool true
-  defaults write com.apple.finder ShowStatusBar -bool true
-  defaults write com.apple.finder AppleShowAllFiles -bool true
-  defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
+  pref write com.apple.finder ShowPathbar -bool true
+  pref write com.apple.finder ShowStatusBar -bool true
+  pref write com.apple.finder AppleShowAllFiles -bool true
+  pref write com.apple.finder _FXShowPosixPathInTitle -bool true
   # Default view → list (Nlsv=list, icnv=icon, clmv=column, glyv=gallery)
-  defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
+  pref write com.apple.finder FXPreferredViewStyle -string "Nlsv"
   # New windows open to home folder (PfHm=home, PfDe=desktop, PfLo=custom path)
-  defaults write com.apple.finder NewWindowTarget -string "PfHm"
-  defaults write com.apple.finder NewWindowTargetPath -string "file://$HOME/"
+  pref write com.apple.finder NewWindowTarget -string "PfHm"
+  pref write com.apple.finder NewWindowTargetPath -string "file://$HOME/"
   # Hide the Tags section in the sidebar
-  defaults write com.apple.finder ShowRecentTags -bool false
-  defaults write com.apple.finder _FXSortFoldersFirst -bool true
+  pref write com.apple.finder ShowRecentTags -bool false
+  pref write com.apple.finder _FXSortFoldersFirst -bool true
   # Search the current folder by default (SCcf), not the whole Mac
-  defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
-  defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+  pref write com.apple.finder FXDefaultSearchScope -string "SCcf"
+  pref write NSGlobalDomain AppleShowAllExtensions -bool true
   # No .DS_Store files on network or USB drives
-  defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
-  defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
-  success "Finder: path bar, hidden files, list view, home folder, folders first"
+  pref write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+  pref write com.apple.desktopservices DSDontWriteUSBStores -bool true
+  applied "Finder: path bar, hidden files, list view, home folder, folders first"
 
   # ── Screenshots ─────────────────────────────────────────────────────────
   mkdir -p "$HOME/Pictures/Screenshots"
-  defaults write com.apple.screencapture location -string "$HOME/Pictures/Screenshots"
-  defaults write com.apple.screencapture type -string png
-  defaults write com.apple.screencapture disable-shadow -bool true
-  success "Screenshots: PNG, no shadow, saved to ~/Pictures/Screenshots"
+  pref write com.apple.screencapture location -string "$HOME/Pictures/Screenshots"
+  pref write com.apple.screencapture type -string png
+  pref write com.apple.screencapture disable-shadow -bool true
+  applied "Screenshots: PNG, no shadow, saved to ~/Pictures/Screenshots"
 
   # ── Menu bar ────────────────────────────────────────────────────────────
-  defaults write com.apple.menuextra.clock ShowSeconds -bool true
-  defaults write com.apple.controlcenter BatteryShowPercentage -bool true
+  pref write com.apple.menuextra.clock ShowSeconds -bool true
+  pref write com.apple.controlcenter BatteryShowPercentage -bool true
   # Rectangle reads this at launch. Open the app again to reach its settings.
-  defaults write com.knollsoft.Rectangle hideMenubarIcon -bool true
-  defaults write com.apple.TextInputMenu visible -bool false
-  defaults write com.apple.TextInputMenuAgent "NSStatusItem VisibleCC Item-0" -bool false
-  success "Menu bar: seconds, battery percentage, no Rectangle or keyboard icon"
+  pref write com.knollsoft.Rectangle hideMenubarIcon -bool true
+  pref write com.apple.TextInputMenu visible -bool false
+  pref write com.apple.TextInputMenuAgent "NSStatusItem VisibleCC Item-0" -bool false
+  applied "Menu bar: seconds, battery percentage, no Rectangle or keyboard icon"
 
   # ── Spotlight ───────────────────────────────────────────────────────────
   # Despite its name, this key lists the categories that are turned off.
-  defaults write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
-  defaults write com.apple.Spotlight PasteboardHistoryEnabled -bool false
-  success "Spotlight: apps only"
+  pref write com.apple.Spotlight EnabledPreferenceRules -array "${SPOTLIGHT_OFF[@]}"
+  pref write com.apple.Spotlight PasteboardHistoryEnabled -bool false
+  applied "Spotlight: apps only"
 
   # ── Clipboard history ───────────────────────────────────────────────────
   if [[ -d /Applications/Maccy.app ]]; then
     # 999 is the most its own settings window accepts.
     killall Maccy 2>/dev/null || true
-    defaults write org.p0deje.Maccy historySize -int 999
+    pref write org.p0deje.Maccy historySize -int 999
     # In the background: the first launch waits until you click a macOS prompt.
     {
       open -g -a Maccy
       osascript -e 'tell application "System Events" to if not (exists login item "Maccy") then make login item at end with properties {path:"/Applications/Maccy.app", hidden:true}'
     } &>/dev/null </dev/null &
-    success "Maccy: 999 items, open it with Shift+Cmd+C. Click Open or Allow if macOS asks about it"
+    applied "Maccy: 999 items, open it with Shift+Cmd+C. Click Open or Allow if macOS asks about it"
   else
     warn "Maccy is not installed, run ./install.sh --only=homebrew,macos"
   fi
 
   # ── Siri and True Tone ──────────────────────────────────────────────────
-  defaults write com.apple.assistant.support "Assistant Enabled" -bool false
-  defaults write com.apple.Siri StatusMenuVisible -bool false
-  defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false
-  success "Siri: off"
+  pref write com.apple.assistant.support "Assistant Enabled" -bool false
+  pref write com.apple.Siri StatusMenuVisible -bool false
+  pref write com.apple.Siri VoiceTriggerUserEnabled -bool false
+  applied "Siri: off"
   if true_tone_off; then
     success "True Tone: off"
   else

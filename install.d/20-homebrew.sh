@@ -173,7 +173,8 @@ module_homebrew() {
   # Node.js via nvm (LTS)
   load_nvm
   if command -v nvm &>/dev/null; then
-    if nvm ls --no-colors 2>/dev/null | grep -q "lts"; then
+    # Not `nvm ls`: it also names versions that did not finish downloading.
+    if [[ "$(nvm version 'lts/*' 2>/dev/null)" == v* ]]; then
       success "Already installed: Node.js (LTS via nvm)"
       SKIPPED+=("node-lts")
     elif [[ "$DRY_RUN" == false ]]; then

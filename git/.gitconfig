@@ -35,8 +35,8 @@
     rebase = false
 
 [fetch]
-    prune     = true
-    pruneTags = true
+    # Not pruneTags: it deletes tags you haven't pushed yet.
+    prune = true
 
 [rebase]
     autoStash  = true
@@ -121,8 +121,8 @@
     dfc   = diff --cached
     dfs   = diff --stat
 
-    # Cleanup — delete branches already merged into main
-    cleanup      = "!git branch --merged main | grep -v '\\* main' | xargs -n 1 git branch -d"
+    # Cleanup — delete branches already merged into main, except the current one
+    cleanup      = "!git for-each-ref --merged main --format='%(refname:short)' refs/heads | grep -vxF -e main -e \"$(git branch --show-current)\" | xargs -n 1 git branch -d"
     prune-remote = remote prune origin
 
     # Self-discovery
