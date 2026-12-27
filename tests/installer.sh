@@ -225,10 +225,10 @@ editors
 [[ "$(jq -c '[."mssql.connections"[0].server, ."editor.fontSize", ."[css]"."editor.tabSize", ."workbench.colorTheme"]' "$code_settings")" == \
   '["localhost",16,3,"Tokyo Night"]' && "$(backups)" -eq 1 ]]
 result "editors: merges the settings, keeps private ones, makes a backup"
-[[ "$(jq -r '."workbench.colorTheme", ."workbench.iconTheme"' "$cursor_settings" | tr '\n' ' ')" == "Tokyo Night null " &&
+[[ "$(jq -r '."workbench.colorTheme", ."workbench.iconTheme"' "$cursor_settings" | tr '\n' ' ')" == "Tokyo Night icons " &&
   "$(readlink "$(dirname "$cursor_settings")/keybindings.json")" == "$REPO/vscode/keybindings.json" ]]
-result "editors: Cursor gets the theme and keys, but not the icons it lacks"
-grep -qx 'enkia.tokyo-night' "$TMP/extensions" && ! grep -q 'tal7aouy' "$TMP/extensions" && [[ ${#ERRORS[@]} -eq 0 ]]
+result "editors: Cursor gets the same theme, icons and keys"
+grep -qx 'enkia.tokyo-night' "$TMP/extensions" && [[ ${#ERRORS[@]} -eq 0 ]]
 result "editors: installs the extensions in Cursor"
 
 editors

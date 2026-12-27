@@ -122,7 +122,7 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - Both use `vscode/`. `62-editors.sh` merges `settings.json` into each editor's own file and does not link it: extensions save things like database connections there, and this repo is public. Our values win, other settings stay. `keybindings.json` is a link.
 - `settings.json` has to stay plain JSON without comments, because `jq` reads it.
 - Cursor's app and cask are called Grok Build. Its command (`cursor`) and settings folder (`Cursor`) kept their names.
-- Extensions go in the Brewfile. Homebrew installs them in VS Code only, so `62-editors.sh` installs them in Cursor. Ones missing from Cursor's store go in `NOT_FOR_CURSOR`.
+- Extensions go in the Brewfile. Homebrew installs them in VS Code only, so `62-editors.sh` installs them in Cursor. CI fails when one is deprecated: replace it with the one its page names, after checking who publishes that.
 
 ### Atuin (shell history)
 - Configured in `atuin/config.toml`, symlinked by `install.sh` to `~/.config/atuin/config.toml`.

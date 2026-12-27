@@ -7,39 +7,36 @@
 #
 # VS Code's own extensions come from the Brewfile. Cursor gets the same list here.
 
-# Extensions that Cursor's own store doesn't have.
-NOT_FOR_CURSOR="tal7aouy.icons"
-
 module_editors() {
   heading "VS Code and Cursor"
-  local support="$HOME/Library/Application Support"
-  editor_settings "VS Code" "$support/Code/User/settings.json" .
-  # Without the icon theme it doesn't have.
-  editor_settings Cursor "$support/Cursor/User/settings.json" 'del(."workbench.iconTheme")'
-  link "$DOTFILES/vscode/keybindings.json" "$support/Code/User/keybindings.json"
-  link "$DOTFILES/vscode/keybindings.json" "$support/Cursor/User/keybindings.json"
+  local folder name
+  for name in "VS Code:Code" "Cursor:Cursor"; do
+    folder="$HOME/Library/Application Support/${name#*:}/User"
+    editor_settings "${name%:*}" "$folder/settings.json"
+    link "$DOTFILES/vscode/keybindings.json" "$folder/keybindings.json"
+  done
   cursor_extensions
 }
 
-# editor_settings <editor> <settings.json> <jq filter for our settings>
+# editor_settings <editor> <settings.json>
 # Merges vscode/settings.json into the file. Not a link: editors and extensions
 # save private things in there, such as database connections, and this repo is
 # public. Settings that are only in the file stay.
 editor_settings() {
-  local name="$1" file="$2" ours tmp
+  local name="$1" file="$2" ours="$DOTFILES/vscode/settings.json" tmp
   if [[ "$DRY_RUN" == true ]]; then
     dry "merge vscode/settings.json into the settings of $name"
     return 0
   fi
   mkdir -p "$(dirname "$file")"
   tmp="$(mktemp)"
-  ours="$(jq "$3" "$DOTFILES/vscode/settings.json")"
+  # Through jq as well, so a second run sees the same text.
   if [[ ! -s "$file" ]]; then
-    echo "$ours" >"$tmp"
-  elif ! jq --argjson ours "$ours" '. * $ours' "$file" >"$tmp" 2>/dev/null; then
+    jq . "$ours" >"$tmp"
+  elif ! jq -s '.[0] * .[1]' "$file" "$ours" >"$tmp" 2>/dev/null; then
     # Comments are allowed in this file, but jq can't read them.
     warn "$name: the old settings have comments, so they were replaced (a backup is next to them)"
-    echo "$ours" >"$tmp"
+    jq . "$ours" >"$tmp"
   fi
 
   if cmp -s "$tmp" "$file"; then
@@ -58,7 +55,7 @@ editor_settings() {
 # missing_extensions → the Brewfile's extensions that Cursor doesn't have
 missing_extensions() {
   sed -nE 's/^vscode +"([^"]+)".*/\1/p' "$DOTFILES/Brewfile" |
-    grep -vixF -f <(cursor --list-extensions 2>/dev/null; echo "$NOT_FOR_CURSOR")
+    grep -vixF -f <(cursor --list-extensions 2>/dev/null)
 }
 
 cursor_extensions() {
