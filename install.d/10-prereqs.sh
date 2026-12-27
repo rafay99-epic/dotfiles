@@ -75,6 +75,13 @@ module_prereqs() {
     exit 1
   fi
 
+  # Homebrew's paths, the Android images and several apps are arm64 only.
+  if [[ "$(uname -m)" != "arm64" ]]; then
+    error "This needs a Mac with Apple silicon (M1 or newer)."
+    echo "     On one of those, turn off \"Open using Rosetta\" for the Terminal app."
+    exit 1
+  fi
+
   if [[ "$EUID" -eq 0 ]]; then
     error "Do not run this script as root / sudo."
     exit 1

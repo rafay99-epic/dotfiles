@@ -212,7 +212,9 @@ if [[ ${#INSTALLED[@]} -gt 0 ]]; then
 fi
 
 if [[ ${#LINKED[@]} -gt 0 ]]; then
-  echo -e "  ${BLUE}Linked (${#LINKED[@]})${RESET}"
+  verb="Linked"
+  [[ "$DRY_RUN" == false ]] || verb="Would link"
+  echo -e "  ${BLUE}$verb (${#LINKED[@]})${RESET}"
   for item in "${LINKED[@]}"; do echo "    • $item"; done
   echo ""
 fi
@@ -231,6 +233,11 @@ if [[ ${#ERRORS[@]} -gt 0 ]]; then
   echo "It skips the parts that are done."
   notify_user "Setup is not finished: ${#ERRORS[@]} left to fix. The terminal shows what to do."
   exit 1
+fi
+
+if [[ "$DRY_RUN" == true ]]; then
+  echo -e "${GREEN}${BOLD}That is what it would do. Nothing was changed.${RESET}"
+  exit 0
 fi
 
 notify_user "Your Mac is set up. Open a new terminal, and log out and back in."

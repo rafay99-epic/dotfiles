@@ -27,7 +27,7 @@ latest_from_github() {
 # install_app_file <app name> <team id> <file.dmg|file.zip>
 # Unpacks, checks the signature, copies to $APPS_DIR.
 install_app_file() {
-  local name="$1" team="$2" file="$3" dir app rc=1
+  local name="$1" team="$2" file="$3" dir app part="$APPS_DIR/.$1.part" rc=1
   dir="$(mktemp -d)"
 
   if hdiutil imageinfo "$file" &>/dev/null; then
@@ -44,8 +44,11 @@ install_app_file() {
     [[ "$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "$team" ]] ||
     ! spctl --assess --type execute "$app" 2>/dev/null; then
     error "$name: signature is not from team $team — not installed"
-  elif ditto "$app" "$APPS_DIR/$name.app"; then
+  # Under another name first: half an app would count as installed next time.
+  elif rm -rf "$part" && ditto "$app" "$part" && mv "$part" "$APPS_DIR/$name.app"; then
     rc=0
+  else
+    rm -rf "$part"
   fi
 
   hdiutil detach "$dir" -quiet 2>/dev/null || true

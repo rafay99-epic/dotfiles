@@ -3,7 +3,8 @@
 #
 # Scans recursively from $PWD, lists every top-level node_modules it finds
 # (skipping nested ones inside other node_modules), shows their sizes, then
-# asks for a single confirmation before deleting.
+# asks for a single confirmation before deleting. Hidden folders and ~/Library are
+# skipped: npm itself (~/.nvm) and editor extensions keep theirs there.
 #
 # Usage:
 #   clean-node-modules            # interactive
@@ -21,7 +22,7 @@ while [[ $# -gt 0 ]]; do
     -y|--yes)     YES=1 ;;
     -n|--dry-run) DRY=1 ;;
     -h|--help)
-      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -37,8 +38,10 @@ ROOT="$(pwd)"
 
 # -prune on a match: descend no further, so nested node_modules under another
 # node_modules are excluded. Use -print0 for path safety.
-mapfile -d '' DIRS < <(
-  find "$ROOT" -type d -name node_modules -prune -print0 2>/dev/null
+DIRS=()
+while IFS= read -r -d '' dir; do DIRS+=("$dir"); done < <(
+  find "$ROOT" -mindepth 1 -type d \( -name '.*' -o -path "$HOME/Library" \) -prune \
+    -o -type d -name node_modules -prune -print0 2>/dev/null
 )
 
 if [[ ${#DIRS[@]} -eq 0 ]]; then

@@ -56,17 +56,15 @@ if command -v brew &>/dev/null; then
   heading "Homebrew"
   info "brew update..."
   brew update >/dev/null || { err "brew update failed"; ERRORS=$((ERRORS + 1)); }
-  info "brew upgrade (formulae)..."
-  brew upgrade || { err "brew upgrade failed"; ERRORS=$((ERRORS + 1)); }
-  info "brew upgrade --cask..."
-  brew upgrade --cask || warn "Some casks could not be upgraded"
+  info "brew upgrade..."
+  brew upgrade || { err "Some packages or apps could not be upgraded"; ERRORS=$((ERRORS + 1)); }
   if [[ -f "$DOTFILES/Brewfile" ]]; then
     info "brew bundle (Brewfile)..."
-    brew bundle --file="$DOTFILES/Brewfile" 2>&1 | tail -3 || warn "brew bundle reported issues"
+    brew bundle --file="$DOTFILES/Brewfile" 2>&1 | tail -3 ||
+      { err "Some of the Brewfile did not install"; ERRORS=$((ERRORS + 1)); }
   fi
   info "brew cleanup..."
   brew cleanup --quiet
-  ok "Homebrew up to date"
 else
   warn "brew not found — skipping"
 fi
@@ -86,17 +84,19 @@ fi
 if command -v npm &>/dev/null; then
   heading "npm globals"
   info "npm update -g..."
-  npm update -g 2>&1 | tail -5 || warn "Some npm globals could not be updated"
-  ok "npm globals up to date"
+  if npm update -g 2>&1 | tail -5; then
+    ok "npm globals up to date"
+  else
+    err "Some npm globals could not be updated"
+    ERRORS=$((ERRORS + 1))
+  fi
 fi
 
 # ── 5. Claude Code ──────────────────────────────────────────────────────────
 if command -v claude &>/dev/null; then
   heading "Claude Code"
-  # Claude Code self-updates on launch; explicit update is best-effort
+  # Not an error: Claude Code also updates itself when it starts.
   if claude update 2>/dev/null; then
-    ok "Claude Code up to date"
-  elif claude --upgrade 2>/dev/null; then
     ok "Claude Code up to date"
   else
     info "Claude Code self-updates on launch — nothing to do here"

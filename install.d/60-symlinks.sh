@@ -9,7 +9,6 @@ module_symlinks() {
   heading "Symlinks"
 
   # Individual file symlinks
-  link "$DOTFILES/lsd/config.yaml"                    "$HOME/.config/lsd/config.yaml"
   link "$DOTFILES/starship/starship.toml"             "$HOME/.config/starship.toml"
   link "$DOTFILES/atuin/config.toml"                  "$HOME/.config/atuin/config.toml"
   link "$DOTFILES/fastfetch/config.jsonc"             "$HOME/.config/fastfetch/config.jsonc"

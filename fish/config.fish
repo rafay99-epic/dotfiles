@@ -104,7 +104,7 @@ end
 alias gs="git status"
 alias g="git"
 alias gc="git clone"
-alias ga="git add *"
+alias ga="git add ." # this folder, with hidden and deleted files
 alias branch="git branch -r"
 
 # ── Better CLI tools ──────────────────────────────────────────────────────────

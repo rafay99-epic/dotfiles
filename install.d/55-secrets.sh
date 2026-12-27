@@ -110,7 +110,7 @@ ask_vault_replace() {
 # this Mac are kept, because a login here can be newer than the saved copy. To
 # restore everything again, delete $VAULT_DIR/.restored first.
 vault_place() {
-  local src rel dst placed=0 kept=0
+  local src rel dst mode placed=0 kept=0
   while IFS= read -r src; do
     rel="${src#"$VAULT_DIR"/}"
     dst="$(vault_dest "$rel")" || continue
@@ -120,12 +120,19 @@ vault_place() {
         kept=$((kept + 1))
         continue
       fi
-      mv "$dst" "$dst.bak.$(date +%Y%m%d_%H%M%S)"
     fi
-    mkdir -p "$(dirname "$dst")"
-    cp "$src" "$dst"
-    if [[ "$(head -c 2 "$src")" == '#!' ]]; then chmod 700 "$dst"; else chmod 600 "$dst"; fi
-    placed=$((placed + 1))
+    mode=600
+    [[ "$(head -c 2 "$src")" != '#!' ]] || mode=700
+    # Copied next to its place first, so a failed copy never costs the old file.
+    if mkdir -p "$(dirname "$dst")" && install -m "$mode" "$src" "$dst.part" &&
+      { [[ ! -e "$dst" ]] || mv "$dst" "$dst.bak.$(date +%Y%m%d_%H%M%S)"; } && mv "$dst.part" "$dst"; then
+      placed=$((placed + 1))
+    else
+      rm -f "$dst.part"
+      error "Could not put $rel in place"
+      ERRORS+=("secrets: could not write ${dst/#$HOME/$TILDE}")
+      VAULT_COMPLETE=false # or the next run would keep the old file
+    fi
   done < <(find "$VAULT_DIR" -type f -not -name .envpilot -not -path "$VAULT_DIR/.gitignore")
 
   [[ -d "$HOME/.ssh" ]] && chmod 700 "$HOME/.ssh"

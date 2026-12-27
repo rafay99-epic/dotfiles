@@ -88,7 +88,7 @@ mobile_flutter() {
   fi
 
   fvx setup >/dev/null || warn "fvx setup failed, run it by hand"
-  if [[ -x "$HOME/.flutter-sdk/$FLUTTER_VERSION/flutter/bin/flutter" ]]; then
+  if [[ -x "$HOME/.flutter-sdk/$FLUTTER_VERSION/flutter/bin/flutter" && -e "$HOME/.flutter-sdk/current" ]]; then
     success "Already installed: Flutter $FLUTTER_VERSION"
     SKIPPED+=("Flutter $FLUTTER_VERSION")
   elif fvx install "$FLUTTER_VERSION" && fvx default "$FLUTTER_VERSION"; then

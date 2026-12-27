@@ -55,7 +55,6 @@ The committed `local.env.example` lists every supported key with comments — a 
 | [bat](https://github.com/sharkdp/bat) | Syntax-highlighted `cat` replacement |
 | [eza](https://github.com/eza-community/eza) | Modern `ls` with icons |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder — Ctrl+R, Ctrl+T |
-| [lsd](https://github.com/lsd-rs/lsd) | Alternative `ls` replacement |
 | [CodexBar](https://github.com/steipete/CodexBar) | AI token usage tracker in menu bar |
 
 ## How Symlinks Work
@@ -97,7 +96,6 @@ Both Zsh and Fish are fully mirrored — same PATH, same aliases, same tools.
 | Prompt | `starship init zsh` | `starship init fish` |
 | Node manager | nvm | fnm (`brew install fnm`) |
 | Ruby | rbenv | rbenv |
-| Python | conda | conda |
 | Fuzzy finder | `fzf --zsh` | `fzf --fish` |
 
 **Shared aliases**

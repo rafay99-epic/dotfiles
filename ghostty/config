@@ -121,8 +121,9 @@ scrollback-limit = 10000000
 # Auto-copy whatever you highlight (like a real terminal)
 copy-on-select = true
 
-# Allow programs to read/write clipboard freely
-clipboard-read = allow
+# Programs may copy to the clipboard, but Ghostty asks before one reads it: that
+# also works over SSH, and passwords pass through there.
+clipboard-read = ask
 clipboard-write = allow
 
 # Warn before pasting something that looks like a multiline

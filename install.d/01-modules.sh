@@ -80,6 +80,10 @@ retry_failed() {
 set_only() {
   local name names
   IFS=',' read -ra names <<<"${1// /}"
+  if ((${#names[@]} == 0)); then
+    error "--only needs a part, for example --only=apps"
+    exit 1
+  fi
   for name in ${names[@]+"${names[@]}"}; do
     if [[ " ${MODULES[*]} " != *[$' \n']"$name"[$' \n']* ]]; then
       error "Unknown module: $name (choose from: $(IFS=' '; echo "${MODULES[*]}"))"

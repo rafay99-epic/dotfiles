@@ -14,6 +14,7 @@
 #   - reset_tty                     → repairs the terminal after a sign-in
 #   - apple_signed_in               → true when an Apple account is signed in
 #   - keep_sudo                     → asks for the Mac password once and keeps it fresh
+#   - without_sudo <command...>     → runs it where it can't use that password
 #   - has_xcode                     → true when full Xcode is installed and selected
 #   - fetch <curl args...>          → curl that gives up on a stalled download
 #   - online / wait_online          → is there internet, wait up to 10 minutes for it
@@ -178,6 +179,18 @@ keep_sudo() {
   disown "$SUDO_KEEPER"
 }
 
+# without_sudo <command...> → for scripts from the internet. sudo remembers the
+# password per terminal session, so a session of its own keeps the command from
+# using it. Ctrl+C has to be passed on, and its exit code is returned.
+without_sudo() {
+  perl -MPOSIX -e '
+    my $pid = fork() // die "fork: $!";
+    if (!$pid) { setsid(); exec @ARGV or _exit(127) }
+    $SIG{INT} = $SIG{TERM} = sub { kill "TERM", -$pid };
+    1 while waitpid($pid, 0) == -1 && $!{EINTR};
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+}
+
 # apple_signed_in → there is no command for this, so look for what a sign-in
 # leaves behind: the account linked to the user, or the store account's id.
 apple_signed_in() {
@@ -340,7 +353,7 @@ curl_install() {
     info "Installing $name..."
     local script
     # Downloaded in full first, so a dropped connection never runs half a script.
-    { script="$(fetch "$install_url")" && bash -c "$script"; } || {
+    { script="$(fetch "$install_url")" && without_sudo bash -c "$script"; } || {
       error "Failed to install $name"
       ERRORS+=("$name install failed")
       return 1
@@ -431,7 +444,7 @@ npm_install() {
 
   if [[ "$DRY_RUN" == false ]]; then
     info "Installing $name via npm..."
-    npm install -g "$package" || {
+    without_sudo npm install -g "$package" || {
       error "Failed to install $name"
       ERRORS+=("npm install -g $package failed")
       return 1

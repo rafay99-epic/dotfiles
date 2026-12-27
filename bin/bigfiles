@@ -25,6 +25,10 @@ RUN_CLOC=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    -n|--top|-t|--threshold|-e|--ext)
+      [[ $# -ge 2 ]] || { echo "Error: $1 needs a value" >&2; exit 2; } ;;
+  esac
+  case "$1" in
     -n|--top)       TOP="$2"; shift 2 ;;
     -t|--threshold) THRESHOLD="$2"; shift 2 ;;
     -e|--ext)       EXTS="$2"; shift 2 ;;
@@ -151,7 +155,8 @@ awk -v thresh="$THRESHOLD" '$1+0 >= thresh' "$TMP" \
       # Strip leading whitespace + number, leaving the path (which may contain spaces).
       sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "")
       path = $0
-      sub("^" root, "", path)
+      # Not sub(): a folder name such as "c++" is not a valid pattern.
+      if (index(path, root) == 1) path = substr(path, length(root) + 1)
       name = path
       sub(/.*\//, "", name)
       dir = path

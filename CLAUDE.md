@@ -2,20 +2,9 @@
 
 ## Documentation
 
-The docs site has been **extracted into a separate repository**: `~/Code/prometheus-docs/` (Astro + Tailwind, deployed to [dotfiles.rafay99.com](https://dotfiles.rafay99.com)). This repo no longer ships the docs — there is no `docs/` directory, no `vercel.json`, no `middleware.js`.
+The docs site is its own repo, `rafay99-epic/dotfiles-docs` (Astro and Tailwind), live at [dotfiles.rafay99.com](https://dotfiles.rafay99.com). It has its own `CLAUDE.md`. Pages are MDX files in `src/content/docs/`, and `public/install.sh` there is the one-line installer.
 
-- **Live site**: [dotfiles.rafay99.com](https://dotfiles.rafay99.com)
-- **Source repo**: `~/Code/prometheus-docs/`
-- **Content lives in**: `~/Code/prometheus-docs/src/content/docs/` (MDX files organised under `configuration/`, `installation/`, `installing/`, `questions/`, `reference/`)
-- **Key pages**:
-  - `configuration/maintenance.mdx` — Brewfile, gitconfig, `bin/update`, installer modules
-  - `configuration/customize.mdx` — `local.env` keys and per-machine config
-  - `installation/*` — install flow + portability notes
-  - `questions/*` — first-run wizard reference
-
-**When a user asks about any config, tool, or behaviour in this repo**, the authoritative explanation lives in the prometheus-docs repo. Read the relevant `.mdx` file there before changing code here — and remember to update both this repo's code/`CLAUDE.md` *and* the matching `.mdx` page in prometheus-docs when you make a change that needs to be visible to readers.
-
-The docs repo has its own `CLAUDE.md` for site-specific architecture (Astro, Tailwind 4, Pagefind search, OG image generation, etc.). For deployment, build, and content-style conventions of the site itself, consult that file.
+When a change here is visible to readers, update the matching page there too. Its app list is read from this repo's `Brewfile` when the site is built.
 
 ## Project Overview
 Dotfiles for a 14" MacBook with two external 1080p monitors (27" + 24").
@@ -42,7 +31,6 @@ dotfiles/
 ├── git/.gitconfig              # delta diffs · sensible defaults · aliases
 ├── local.env.example                # template reference for ~/.config/dotfiles/local.env
 ├── bin/lib/dotfiles-config.sh        # shared loader; defines all config vars + defaults
-├── lsd/                        # better-ls config
 ├── spaceman/config.toml        # tiling WM rules (symlinked to ~/Library/Application Support/Spaceman/)
 ├── vscode/                     # settings and keys for VS Code and Cursor
 ├── starship/                   # prompt config
@@ -106,6 +94,9 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - `notify_user` tells the user once per run that it is done, has a question or stopped. `prompt` calls it by itself. `install.sh` owns the `EXIT` and `INT` traps, so don't set them in a module.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
+- Run scripts and packages from the internet with `without_sudo`: the Mac password stays unlocked during the install, and they must not use it.
+- "Already installed" has to check for a finished install, not a folder that a broken-off one leaves too. The second try drops the first one's errors.
+- In `80-macos.sh`, use `pref` and `applied`, not `defaults write` and `success`, so a setting that fails is reported.
 - `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out, the later ones are skipped, or Xcode would wait two hours.
 - With `curl | bash`, stdin is the rest of the script. `install.sh` switches stdin to the terminal by its real name (`/dev/ttys001`), because Bun programs such as `claude` crash on `/dev/tty`. Don't redirect commands from `/dev/tty`. Also, the wizard saves nothing when there is no terminal.
 - Three-finger swipe up needs three-finger drag off. macOS can't do both.
@@ -169,9 +160,6 @@ After changing the installer, run `./tests/installer.sh` on a Mac. It takes seco
 - **From this point onward** — any script Claude writes for this repo must meet the bar above. Run the relevant check locally and confirm it passes before reporting the task done. Don't silence findings with `# shellcheck disable` to make CI green; either fix the code or justify the disable in the same line's comment.
 - **Release notes:** Commit messages drive `git-cliff` (`cliff.toml`). Push a tag like `v0.2.0` and `.github/workflows/release.yml` runs git-cliff to group commits since the previous tag by Conventional Commits prefix (`feat:` → Features, `fix:` → Fixes, `chore:` → Maintenance, `docs:` → Docs, `refactor:` → Refactor, `ci:` → CI), then publishes a GitHub Release with that body, marked Latest. **No PRs required** — direct commits to `main` are picked up. Cut a release with `git tag v0.2.0 && git push --tags`.
 
-### Docs are multi-page, not a SPA
-Static HTML + Tailwind CDN + ~700 lines of vanilla JS in `script.js`. **No React, no build step.** The cost of a framework was assessed and rejected — the site is content, not an app. See decision rationale in conversation history (or just compare bundle sizes).
-
 ## Install
 
 ```bash
@@ -191,4 +179,4 @@ Both zsh (`zsh/.zshrc`) and fish (`fish/config.fish`) are kept in sync.
 Fish functions live in `fish/functions/` and are symlinked to `~/.config/fish/functions/`.
 
 ## Deployment
-This repo is not deployed anywhere — it's pure dotfiles. The documentation site that used to live in `docs/` was moved to `~/Code/prometheus-docs/` (see the **Documentation** section at the top) and is deployed from that repo. Nothing in this repo needs CI/CD beyond the lint workflows already in `.github/workflows/`.
+Nothing here is deployed. The one-line installer always clones `main`, so a merge is live for the next new Mac.

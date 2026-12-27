@@ -43,10 +43,17 @@ nvm() {
   nvm "$@"
 }
 
+# The code folder you chose in the installer (its other answers stay in here).
+() {
+  local GIT_USER_NAME GIT_USER_EMAIL COMPUTER_NAME file="$HOME/.config/dotfiles/local.env"
+  [[ -r $file ]] && source "$file"
+  : ${CODE_DIR:=$HOME/Code}
+}
+
 # (N-/) leaves out folders that don't exist. The first match wins.
 typeset -U path fpath
 path=(
-  $HOME/Code/loadout/bin(N-/)
+  $CODE_DIR/loadout/bin(N-/)
   $HOME/.cubic/bin(N-/)
   $HOME/.opencode/bin(N-/)
   $HOME/.kimi-code/bin(N-/)
@@ -169,13 +176,13 @@ alias mirror="$HOME/dotfiles/bin/phone-mirror" # waits for the phone on USB
 alias gs="git status"
 alias g="git"
 alias gc="git clone"
-alias ga="git add *"
+alias ga="git add ." # this folder, with hidden and deleted files
 alias branch="git branch -r"
 gm() { git commit -m "$1" && git push }
 
-# dev [folder]: go to ~/Code or a folder in it. `dev full stack` → ~/Code/full stack
-dev() { cd "$HOME/Code${*:+/$*}" }
-_dev() { _path_files -W "$HOME/Code" -/ }
+# dev [folder]: go to your code folder or one in it. `dev full stack` → ~/Code/full stack
+dev() { cd "$CODE_DIR${*:+/$*}" }
+_dev() { _path_files -W "$CODE_DIR" -/ }
 compdef _dev dev
 
 # ── eza (ls) ─────────────────────────────────────────────────────────────────
