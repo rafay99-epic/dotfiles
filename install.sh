@@ -164,6 +164,9 @@ if should_run mobile; then
   run_module mobile
 fi
 
+# Before macos, which pins the installed apps to the Dock.
+retry_failed
+
 if should_run macos; then
   # shellcheck source=install.d/80-macos.sh
   source "$DOTFILES/install.d/80-macos.sh"

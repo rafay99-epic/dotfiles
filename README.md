@@ -60,7 +60,7 @@ The committed `local.env.example` lists every supported key with comments — a 
 
 ## How Symlinks Work
 
-The repo **is** the source of truth. `install.sh` creates symlinks from `~/.config/*` back into this repo — every edit inside `~/dotfiles/` is instantly live, and every change is automatically tracked by git.
+The repo **is** the source of truth. `install.sh` creates symlinks from `~/.config/*` back into this repo — every edit inside `~/dotfiles/` is instantly live, and every change is automatically tracked by git. A file or link already in that place is renamed to `<name>.bak.<date>`.
 
 ```
 ~/dotfiles/spaceman/config.toml      <── ~/Library/Application Support/Spaceman/config.toml
@@ -75,7 +75,7 @@ The repo **is** the source of truth. `install.sh` creates symlinks from `~/.conf
 
 ## Fresh Mac
 
-Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between.
+Run `./install.sh`. It needs you for the first few minutes and at the end, and runs alone in between. It first checks that you are online and have enough free space, about 75 GB on a new Mac.
 
 1. **You:** the four questions, GitHub and EnvPilot sign-ins, then your Mac password. If your Apple account is not signed in, the installer opens the App Store and stops. Sign in and run it again.
 2. `homebrew` installs everything in the [Brewfile](Brewfile).
@@ -86,7 +86,7 @@ Run `./install.sh`. It needs you for the first few minutes and at the end, and r
 7. `macos` names the Mac, turns on the firewall, sets up the trackpad, Dock, Finder, menu bar and more, and opens the profile that turns off Apple Intelligence. Approve it in System Settings.
 8. **You:** your MCP servers open their sign-in pages.
 
-Anything that failed is listed in the summary with the command that fixes it. Run `./install.sh` again and it continues with the parts that are not done. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
+A part that fails is tried once more before the end. Anything still wrong is listed in the summary with the command that fixes it. Run `./install.sh` again and it continues with the parts that are not done. ArtCraft Launcher installs PdfCraft, CADCraft and WordCraft from its own window.
 
 ## Shell Configs
 

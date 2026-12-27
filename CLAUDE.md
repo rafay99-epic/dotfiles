@@ -98,6 +98,9 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 - Anything that asks goes in `15-signin.sh` at the start, or after all modules at the end (the MCP sign-ins). It ends by setting `SIGN_INS_DONE`, and from then on a skipped sign-in is reported, never asked again.
 - No Apple account signed in: `module_signin` says so, opens the App Store and exits before installing anything. Signing in is the user's job, so never wait for it. `apple_signed_in` looks for traces of a sign-in, because macOS has no command for it.
 - Restart points (`01-modules.sh`): a module that adds nothing to `ERRORS` is marked done, and the next run skips it. So a module must add to `ERRORS` whenever something is missing, not only `warn`. New commits, local edits, new answers or `--reconfigure` start over, and `--only` ignores them.
+- `retry_failed` runs every module that added errors once more, before `macos`. So a module must work when it runs twice in one run, and must not keep state from the first try.
+- `10-prereqs.sh` stops when there is no internet or too little disk space. `needed_gb` holds the sizes, measured on a finished Mac. Update them when something big is added or dropped.
+- `link` moves whatever is in the way to `<name>.bak.<date>`, links included.
 - `keep_sudo` runs a background loop until the installer exits, so never use a bare `wait`. Wait for specific PIDs.
 - Use `fetch`, not `curl`, for downloads: it gives up when a transfer stalls.
 - `install.sh` runs `caffeinate`, or the Mac sleeps halfway through. Once an App Store install times out, the later ones are skipped, or Xcode would wait two hours.
@@ -141,6 +144,8 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 
 ### Script & config quality standards (CI-enforced)
 Any new or modified shell script or Brewfile must pass these checks **before commit**. The same checks run on every push/PR via `.github/workflows/{shellcheck,brewfile-check}.yml`, and a red CI on `main` is treated as a release blocker.
+
+`.github/workflows/install-test.yml` runs the real installer on an emptied macOS 27 runner, every Monday and on PRs that touch the installer or the Brewfile. Nobody is signed in there, so the parts that need an account fail. It knows those by the text of their `ERRORS` entry: change the text in both places.
 
 - **Shell scripts** (`install.sh`, `install.d/`, anything in `bin/`):
   ```bash

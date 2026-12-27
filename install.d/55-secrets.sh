@@ -37,7 +37,8 @@ vault_dest() {
   esac
 }
 
-# Prints the path of every file in the linked EnvPilot project.
+# Prints the path of every file in the linked EnvPilot project. Fails when
+# EnvPilot can't be reached.
 vault_paths() {
   (cd "$VAULT_DIR" && envpilot files list -e development </dev/null 2>/dev/null) |
     awk '/ 0[46]00 / { print $1 }'
@@ -60,7 +61,11 @@ vault_get() {
 # Fetches files one by one, five at a time: `envpilot files pull` fails on a large project.
 vault_download() {
   local paths path result total count=0 failed=0
-  paths="$(vault_paths)"
+  if ! paths="$(vault_paths)"; then
+    error "EnvPilot did not send the list of files"
+    ERRORS+=("secrets: could not reach EnvPilot, run ./install.sh --only=secrets")
+    return 1
+  fi
   if [[ -z "$paths" ]]; then
     # Forget the link, so the next run asks for the project again.
     rm -f "$VAULT_DIR/.envpilot"
@@ -218,7 +223,7 @@ module_secrets() {
     return 0
   fi
   link_envpilot || {
-    ERRORS+=("secrets: keys and logins not restored, EnvPilot is not signed in")
+    ERRORS+=("secrets: keys and logins not restored. Sign in to EnvPilot and pick the project: ./install.sh --only=secrets")
     return 0
   }
 

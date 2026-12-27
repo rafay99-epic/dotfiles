@@ -2,7 +2,70 @@
 # =============================================================================
 # install.d/10-prereqs.sh — Prerequisites (always runs, never optional)
 # =============================================================================
-# macOS check · root-user refusal · Xcode CLT · git/curl · dotfiles dir · banner
+# macOS check · root-user refusal · internet · disk space · Xcode CLT · git/curl
+# · dotfiles dir · banner
+
+# free_gb → free space in GB, counting what macOS clears by itself when a disk
+# fills up (as Finder does). `df` leaves that out, and is the fallback.
+free_gb() {
+  local free
+  free="$(osascript -l JavaScript -e '
+    ObjC.import("Foundation");
+    const key = "NSURLVolumeAvailableCapacityForImportantUsageKey";
+    const home = $.NSURL.fileURLWithPath($.NSHomeDirectory());
+    Math.floor(home.resourceValuesForKeysError([key], null).objectForKey(key).js / 1e9)' 2>/dev/null)"
+  [[ "$free" =~ ^[1-9][0-9]*$ ]] || free="$(($(df -k "$HOME" | awk 'END { print $4 }') / 976563))"
+  echo "$free"
+}
+
+# needed_gb → roughly what this run still has to put on the disk, in GB. Measured
+# on a finished Mac, plus room for the downloads. Installed parts count as 0, so a
+# second run is not stopped for space the first one used.
+needed_gb() {
+  local need=0 total=0 missing=0 name brew="${HOMEBREW_PREFIX:-/opt/homebrew}"
+  if selected homebrew; then
+    while IFS= read -r name; do
+      total=$((total + 1))
+      [[ -d "$brew/Cellar/$name" || -d "$brew/Caskroom/$name" ]] || missing=$((missing + 1))
+    done < <(sed -nE 's/^(brew|cask) +"([^"]*\/)?([^"\/]+)".*/\3/p' "$DOTFILES/Brewfile")
+    ((total == 0)) || need=$((45 * missing / total))
+  fi
+  if selected mobile; then
+    [[ -d "$HOME/.flutter-sdk" ]] || need=$((need + 4))
+    [[ -d "$HOME/Library/Android/sdk/ndk" ]] || need=$((need + 12))
+    [[ -d "$APPS_DIR/Xcode.app" ]] || need=$((need + 13)) # with the iOS simulator
+  fi
+  echo "$need"
+}
+
+# preflight_failed <what is wrong> <what to do> → stops, or only says so in a dry run
+preflight_failed() {
+  error "$1"
+  echo "     $2"
+  [[ "$DRY_RUN" == true ]] || exit 1
+}
+
+# Finds out now, not an hour into the install.
+check_internet_and_space() {
+  local module free need
+  # The other modules only use what is on this Mac.
+  for module in homebrew apps secrets shells agents mobile; do
+    selected "$module" || continue
+    online || preflight_failed "No internet: could not reach github.com" \
+      "Connect, then run this again. Without internet you can run: ./install.sh --only=symlinks,macos"
+    break
+  done
+
+  need="$(needed_gb)"
+  ((need > 0)) || return 0
+  free="$(free_gb)"
+  if ((free < need)); then
+    preflight_failed "Not enough disk space: $free GB free, this needs about $need GB" \
+      "Free up $((need - free)) GB, then run this again."
+  else
+    success "Disk space: $free GB free, this needs about $need GB"
+  fi
+}
 
 module_prereqs() {
   # ── macOS only ────────────────────────────────────────────────────────────
@@ -15,6 +78,8 @@ module_prereqs() {
     error "Do not run this script as root / sudo."
     exit 1
   fi
+
+  check_internet_and_space
 
   # ── Xcode Command Line Tools ─────────────────────────────────────────────
   # Required for git, clang, make, etc. On a blank system the Xcode licence
