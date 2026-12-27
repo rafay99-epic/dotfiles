@@ -115,6 +115,8 @@ cask "vorssaint"
 cask "ghostty"
 cask "t3-code@nightly"
 cask "visual-studio-code"
+vscode "enkia.tokyo-night"          # theme, set in vscode/settings.json
+vscode "tal7aouy.icons"             # file icons, not in Cursor's store
 vscode "envpilot.envpilot"
 vscode "bradlc.vscode-tailwindcss"
 vscode "dbaeumer.vscode-eslint"
@@ -161,4 +163,5 @@ cask "obs"
 
 # ── Fonts ───────────────────────────────────────────────────────────────────
 cask "font-hack"
+cask "font-hack-nerd-font"          # VS Code and Cursor
 cask "font-jetbrains-mono-nerd-font"

@@ -50,7 +50,7 @@ preflight_failed() {
 check_internet_and_space() {
   local module free need
   # The other modules only use what is on this Mac.
-  for module in homebrew apps secrets shells agents mobile; do
+  for module in homebrew apps secrets shells editors agents mobile; do
     selected "$module" || continue
     online || preflight_failed "No internet: could not reach github.com" \
       "Connect, then run this again. Without internet you can run: ./install.sh --only=symlinks,macos"

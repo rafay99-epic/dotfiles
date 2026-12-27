@@ -10,7 +10,7 @@
 # dotfiles and the answers it ran with; when either changes, all modules run
 # again. The file is deleted once everything has succeeded.
 
-MODULES=(homebrew apps secrets symlinks shells agents mobile macos)
+MODULES=(homebrew apps secrets symlinks shells editors agents mobile macos)
 ONLY=""   # comma-separated names; empty = all
 PROGRESS_FILE="$HOME/.local/state/dotfiles/progress"
 RESUME=false

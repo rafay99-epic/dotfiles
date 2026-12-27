@@ -1,0 +1,74 @@
+{
+  "workbench.colorTheme": "Tokyo Night",
+  "workbench.preferredDarkColorTheme": "Tokyo Night",
+  "window.autoDetectColorScheme": false,
+  "workbench.iconTheme": "icons",
+  "workbench.sideBar.location": "right",
+  "workbench.editor.wrapTabs": true,
+  "workbench.editorAssociations": { "*.docx": "default" },
+  "window.newWindowDimensions": "maximized",
+
+  "editor.fontFamily": "Hack Nerd Font",
+  "editor.fontSize": 16,
+  "editor.fontWeight": "normal",
+  "editor.cursorBlinking": "smooth",
+  "editor.minimap.enabled": false,
+  "editor.guides.bracketPairs": "active",
+  "editor.linkedEditing": true,
+  "editor.largeFileOptimizations": false,
+  "notebook.lineNumbers": "on",
+
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "files.autoSave": "onFocusChange",
+  "files.autoSaveDelay": 2000,
+
+  "editor.tabCompletion": "on",
+  "editor.suggestSelection": "first",
+  "editor.snippetSuggestions": "top",
+  "editor.suggestOnTriggerCharacters": true,
+  "editor.suggest.insertMode": "replace",
+  "editor.suggest.snippetsPreventQuickSuggestions": true,
+  "editor.inlineSuggest.enabled": true,
+  "editor.inlineSuggest.suppressSuggestions": true,
+
+  "explorer.confirmDelete": false,
+  "explorer.confirmDragAndDrop": false,
+  "files.associations": { ".env*": "dotenv" },
+  "files.exclude": {
+    "**/.classpath": true,
+    "**/.project": true,
+    "**/.settings": true,
+    "**/.factorypath": true
+  },
+
+  "git.autofetch": true,
+  "git.confirmSync": false,
+  "git.enableSmartCommit": true,
+  "git.openRepositoryInParentFolders": "always",
+
+  "security.workspace.trust.enabled": false,
+  "security.workspace.trust.banner": "never",
+  "security.workspace.trust.emptyWindow": false,
+  "security.workspace.trust.untrustedFiles": "open",
+  "redhat.telemetry.enabled": false,
+
+  "javascript.updateImportsOnFileMove.enabled": "always",
+  "typescript.updateImportsOnFileMove.enabled": "always",
+  "dart.debugExternalPackageLibraries": false,
+  "dart.debugSdkLibraries": false,
+
+  "[astro]": { "editor.defaultFormatter": "astro-build.astro-vscode" },
+  "[css]": { "editor.defaultFormatter": "vscode.css-language-features" },
+  "[json]": { "editor.defaultFormatter": "vscode.json-language-features" },
+  "[python]": { "editor.formatOnType": true },
+  "[dart]": {
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true,
+    "editor.rulers": [],
+    "editor.selectionHighlight": false,
+    "editor.suggestSelection": "first",
+    "editor.tabCompletion": "onlySnippets",
+    "editor.wordBasedSuggestions": "off"
+  }
+}

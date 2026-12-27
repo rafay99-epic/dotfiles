@@ -35,7 +35,7 @@ module_signin() {
     echo "     2. Run this again, it continues from here: ${BOLD}$command${RESET}"
     echo ""
     echo "     To set up everything except apps and mobile without it:"
-    echo "     $command --only=homebrew,secrets,symlinks,shells,agents,macos"
+    echo "     $command --only=homebrew,secrets,symlinks,shells,editors,agents,macos"
     exit 1
   fi
 

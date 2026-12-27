@@ -172,6 +172,8 @@ module_apps() {
   heading "AI and mobile CLIs"
   curl_install "claude-code" "command -v claude" "https://claude.ai/install.sh"
   configure_claude_statusline
+  # Also gives you `agent` and `gork`. Updates with `grok update`.
+  curl_install "grok" "command -v grok" "https://x.ai/cli/unified/install.sh"
   curl_install "maestro" "[[ -x \$HOME/.maestro/bin/maestro ]]" "https://get.maestro.mobile.dev"
   npm_install "command-code" "command -v cmd" "command-code"
   npm_install "opencode" "command -v opencode" "opencode-ai"

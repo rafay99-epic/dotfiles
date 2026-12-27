@@ -94,7 +94,7 @@ LTS via nvm, Bun via its own installer.
 .TP
 .B apps
 Apps and CLIs that Homebrew doesn't carry: Umbra, Edits, ArtCraft Launcher,
-EasyCLIProxyAPI, Command Code, FacePilot, Claude Code, Maestro and OpenCode.
+EasyCLIProxyAPI, Command Code, FacePilot, Claude Code, Grok, Maestro and OpenCode.
 Each app is installed only if its Apple developer signature matches.
 .TP
 .B secrets
@@ -119,6 +119,12 @@ Shell plugins that don't ship via Homebrew \(em currently
 (git-cloned to
 .IR ~/.local/share/zsh/ ),
 plus the NvChad Neovim config.
+.TP
+.B editors
+Merges
+.I vscode/settings.json
+into the settings of VS Code and Cursor, links the keyboard shortcuts, and
+installs the Brewfile's VS Code extensions in Cursor.
 .TP
 .B agents
 Clones the loadout repo and links its skills and AGENTS.md into every AI

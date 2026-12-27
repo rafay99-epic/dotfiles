@@ -200,6 +200,56 @@ notified "$exit_handling"$'\nAPP_DOWNLOADS="$HOME/downloads"; mkdir "$APP_DOWNLO
 [[ ! -d "$HOME/downloads" ]] && ! pgrep -f 'sleep 98.7' >/dev/null
 result "exit: stops the downloads and removes their files"
 
+# ── VS Code and Cursor ───────────────────────────────────────────────────────
+# A stand-in for Cursor that remembers what was installed and has no "broken.one".
+cat >"$TMP/bin/cursor" <<EOF
+#!/bin/sh
+[ "\$1" != --list-extensions ] || { cat "$TMP/extensions" 2>/dev/null; exit 0; }
+for name; do
+  case "\$name" in --install-extension | broken.one) ;; *) echo "\$name" >>"$TMP/extensions" ;; esac
+done
+EOF
+chmod +x "$TMP/bin/cursor"
+code_settings="$HOME/Library/Application Support/Code/User/settings.json"
+cursor_settings="$HOME/Library/Application Support/Cursor/User/settings.json"
+editors() {
+  setup
+  source "$REPO/install.d/62-editors.sh"
+  module_editors >"$TMP/out"
+}
+backups() { find "$HOME/Library/Application Support" -name '*.bak.*' | wc -l | tr -d ' '; }
+
+mkdir -p "$(dirname "$code_settings")"
+echo '{"mssql.connections":[{"server":"localhost"}],"editor.fontSize":9,"[css]":{"editor.tabSize":3}}' >"$code_settings"
+editors
+[[ "$(jq -c '[."mssql.connections"[0].server, ."editor.fontSize", ."[css]"."editor.tabSize", ."workbench.colorTheme"]' "$code_settings")" == \
+  '["localhost",16,3,"Tokyo Night"]' && "$(backups)" -eq 1 ]]
+result "editors: merges the settings, keeps private ones, makes a backup"
+[[ "$(jq -r '."workbench.colorTheme", ."workbench.iconTheme"' "$cursor_settings" | tr '\n' ' ')" == "Tokyo Night null " &&
+  "$(readlink "$(dirname "$cursor_settings")/keybindings.json")" == "$REPO/vscode/keybindings.json" ]]
+result "editors: Cursor gets the theme and keys, but not the icons it lacks"
+grep -qx 'enkia.tokyo-night' "$TMP/extensions" && ! grep -q 'tal7aouy' "$TMP/extensions" && [[ ${#ERRORS[@]} -eq 0 ]]
+result "editors: installs the extensions in Cursor"
+
+editors
+[[ "$(backups)" -eq 1 && ${#INSTALLED[@]} -eq 0 && ${#ERRORS[@]} -eq 0 ]]
+result "editors: a second run changes nothing"
+
+printf '// mine\n{"editor.fontSize": 9,}\n' >"$code_settings"
+editors
+[[ "$(jq '."editor.fontSize"' "$code_settings")" -eq 16 && "$(cat "$code_settings".bak.* | grep -c '// mine')" -eq 1 ]]
+result "editors: settings with comments are backed up and replaced"
+
+(
+  setup
+  DOTFILES="$TMP/repo"
+  source "$REPO/install.d/62-editors.sh"
+  echo 'vscode "broken.one"' >"$DOTFILES/Brewfile"
+  cursor_extensions >/dev/null
+  [[ "${ERRORS[*]}" == *"missing: broken.one"* ]]
+)
+result "editors: reports an extension that did not install"
+
 # ── loadout ──────────────────────────────────────────────────────────────────
 # A stand-in, because the repo is private.
 loadout="$HOME/Code/loadout"
