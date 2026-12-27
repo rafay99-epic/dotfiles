@@ -14,7 +14,7 @@ Every shell script and the Brewfile in this repo is checked in CI. Before pushin
 
 ```bash
 # Shell scripts — must exit 0 (warnings + info-level fail too)
-shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
+shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh tests/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
 
 # Brewfile — entries must resolve via Homebrew
 brew bundle check --file=Brewfile --verbose

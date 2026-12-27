@@ -19,8 +19,9 @@ free_gb() {
 }
 
 # needed_gb → roughly what this run still has to put on the disk, in GB. Measured
-# on a finished Mac, plus room for the downloads. Installed parts count as 0, so a
-# second run is not stopped for space the first one used.
+# on a finished Mac. Homebrew is 37 GB plus 15 GB of downloads, which stay until
+# all its packages are in. Installed parts count as 0, so a second run is not
+# stopped for space the first one used.
 needed_gb() {
   local need=0 total=0 missing=0 name brew="${HOMEBREW_PREFIX:-/opt/homebrew}"
   if selected homebrew; then
@@ -28,7 +29,7 @@ needed_gb() {
       total=$((total + 1))
       [[ -d "$brew/Cellar/$name" || -d "$brew/Caskroom/$name" ]] || missing=$((missing + 1))
     done < <(sed -nE 's/^(brew|cask) +"([^"]*\/)?([^"\/]+)".*/\3/p' "$DOTFILES/Brewfile")
-    ((total == 0)) || need=$((45 * missing / total))
+    ((total == 0)) || need=$((52 * missing / total))
   fi
   if selected mobile; then
     [[ -d "$HOME/.flutter-sdk" ]] || need=$((need + 4))

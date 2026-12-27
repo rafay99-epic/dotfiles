@@ -146,11 +146,11 @@ Per-machine values live in one file outside this repo, mode 0600, written by a s
 ### Script & config quality standards (CI-enforced)
 Any new or modified shell script or Brewfile must pass these checks **before commit**. The same checks run on every push/PR via `.github/workflows/{shellcheck,brewfile-check}.yml`, and a red CI on `main` is treated as a release blocker.
 
-`.github/workflows/install-test.yml` runs the real installer on an emptied macOS 27 runner, every Monday and on PRs that touch the installer or the Brewfile. Nobody is signed in there, so the parts that need an account fail. It knows those by the text of their `ERRORS` entry: change the text in both places.
+After changing the installer, run `./tests/installer.sh` on a Mac. It takes seconds and installs nothing. Don't run the installer on GitHub Actions: its Macs have too little disk space and no accounts. A real install is tested in a virtual machine.
 
 - **Shell scripts** (`install.sh`, `install.d/`, anything in `bin/`):
   ```bash
-  shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
+  shellcheck -x -S style install.sh install.d/*.sh bin/lib/*.sh tests/*.sh $(grep -lE '^#!.*(bash|sh)$' bin/* 2>/dev/null)
   ```
   Must exit 0. `-S style` means warnings and info-level findings also fail — not just errors. Use inline `# shellcheck disable=SCxxxx` **only** with a short comment justifying *why* the lint is wrong (e.g. tilde-as-display-label in `install.sh:930`).
 - **Brewfile**:

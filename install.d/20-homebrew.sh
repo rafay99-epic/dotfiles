@@ -148,6 +148,8 @@ module_homebrew() {
       info "Installing packages and apps (full log: ${log/#$HOME/~})"
       if brew bundle --verbose --file="$DOTFILES/Brewfile" 2>&1 | brew_progress "$DOTFILES/Brewfile" "$log"; then
         success "Brewfile applied"
+        # Homebrew keeps every download, and the mobile part needs that space.
+        rm -rf "$(brew --cache)"
         INSTALLED+=("Brewfile")
       else
         error "brew bundle reported errors"

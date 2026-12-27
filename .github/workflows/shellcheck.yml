@@ -7,12 +7,14 @@ on:
       - 'bin/**'
       - 'install.sh'
       - 'install.d/**'
+      - 'tests/**'
       - '.github/workflows/shellcheck.yml'
   pull_request:
     paths:
       - 'bin/**'
       - 'install.sh'
       - 'install.d/**'
+      - 'tests/**'
       - '.github/workflows/shellcheck.yml'
 
 jobs:
@@ -28,7 +30,7 @@ jobs:
         run: |
           set -e
           shopt -s nullglob
-          files=(install.sh install.d/*.sh bin/* bin/lib/*.sh)
+          files=(install.sh install.d/*.sh bin/* bin/lib/*.sh tests/*.sh)
           # Only check files that look like shell scripts (have a sh/bash shebang)
           targets=()
           for f in "${files[@]}"; do
